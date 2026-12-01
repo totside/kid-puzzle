@@ -1,0 +1,155 @@
+import "dart:async";
+
+import "package:flutter/foundation.dart";
+import "package:package_info_plus/package_info_plus.dart";
+
+import "../analytics/analytics_service.dart";
+import "../storage/settings_repository.dart";
+import "release_fetch_io.dart" if (dart.library.js_interop) "release_fetch_web.dart";
+
+/// Android 版的更新檢查。
+///
+/// Android 版是從 GitHub Release 下載 APK 安裝的，不像網頁版會自動更新，所以在
+/// 啟動時查 GitHub 最新 Release，有新版就在首頁齒輪加小紅點、家長頁顯示提示卡
+/// （首頁是小朋友在點的，不跳對話框）。網頁版、iOS 完全不做。
+///
+/// - 24 小時最多實際連線一次；時間與查到的新版本號存在 [SettingsRepository]。
+/// - 24 小時內不連線時用快取的版本號判斷，已知有新版時重開 App 紅點仍在；
+///   快取的版本已 ≤ 目前版本（使用者已更新）就清掉。
+/// - 任何失敗（離線、限流 403、格式不對）一律安靜略過。
+///
+/// 詳見 CLAUDE.md「更新檢查（Android）」。
+class UpdateChecker extends ChangeNotifier {
+	UpdateChecker._();
+
+	static final UpdateChecker instance = UpdateChecker._();
+
+	static const String _apiUrl =
+			"https://api.github.com/repos/totside/kid-puzzle/releases/latest";
+
+	/// 「下載新版」按鈕開的網址（`tools/release.ps1` 上傳的固定檔名）。
+	static const String downloadUrl =
+			"https://github.com/totside/kid-puzzle/releases/latest/download/kid-puzzle.apk";
+
+	static const String _userAgent = "kid-puzzle-update-check";
+	static const Duration _timeout = Duration(seconds: 10);
+	static const Duration _checkInterval = Duration(hours: 24);
+
+	/// 目前 App 的版本（pubspec 的 x.y.z，不含 build 號）；檢查前為 null。
+	String? get currentVersion => _currentVersion;
+	String? _currentVersion;
+
+	/// 比目前版本新的最新版本；沒有新版（或尚未檢查）為 null。
+	String? get latestVersion => _latestVersion;
+	String? _latestVersion;
+
+	bool get hasUpdate => _latestVersion != null;
+
+	/// 這個平台要不要做更新檢查：只有 Android App。
+	static bool get isSupported =>
+			!kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+	bool _started = false;
+
+	/// App 啟動時呼叫一次（fire-and-forget）；不支援的平台直接返回。
+	Future<void> check(SettingsRepository settings) async {
+		if (!isSupported || _started) return;
+		_started = true;
+		try {
+			await _check(settings);
+		} catch (e) {
+			debugPrint("UpdateChecker.check failed: $e");
+		}
+	}
+
+	Future<void> _check(SettingsRepository settings) async {
+		final PackageInfo info = await PackageInfo.fromPlatform();
+		final String? current = normalizeVersion(info.version);
+		if (current == null) return;
+		_currentVersion = current;
+
+		final DateTime now = DateTime.now();
+		final DateTime? lastChecked = settings.updateCheckedAt;
+		final bool recentlyChecked = lastChecked != null &&
+				!now.isBefore(lastChecked) &&
+				now.difference(lastChecked) < _checkInterval;
+		if (recentlyChecked) {
+			await _applyCached(settings, current);
+			return;
+		}
+
+		// 連線前就記下時間：失敗也算一次，24 小時內不重試（避免離線 / 被限流時每次開都連）。
+		await settings.setUpdateCheckedAt(now);
+		final String? tag = await fetchLatestReleaseTagImpl(
+			_apiUrl,
+			userAgent: _userAgent,
+			timeout: _timeout,
+		);
+		final String? latest = tag == null ? null : normalizeVersion(tag);
+		if (latest == null) {
+			// 查詢失敗：沿用之前快取的結果
+			await _applyCached(settings, current);
+			return;
+		}
+		if (compareVersions(latest, current) > 0) {
+			await settings.setUpdateLatestVersion(latest);
+			_setLatest(latest);
+			unawaited(AnalyticsService.instance.logUpdateAvailable(
+				latestVersion: latest,
+				currentVersion: current,
+			));
+		} else {
+			await settings.setUpdateLatestVersion(null);
+			_setLatest(null);
+		}
+	}
+
+	/// 用快取的最新版本號判斷；快取已 ≤ 目前版本（使用者已更新）就清掉。
+	Future<void> _applyCached(SettingsRepository settings, String current) async {
+		final String? cached = settings.updateLatestVersion;
+		if (cached == null) return;
+		final String? normalized = normalizeVersion(cached);
+		if (normalized != null && compareVersions(normalized, current) > 0) {
+			_setLatest(normalized);
+		} else {
+			await settings.setUpdateLatestVersion(null);
+			_setLatest(null);
+		}
+	}
+
+	void _setLatest(String? value) {
+		if (_latestVersion == value) return;
+		_latestVersion = value;
+		notifyListeners();
+	}
+
+	/// 把 tag / versionName 正規化成 `x.y.z`：去掉開頭的 `v`、`+build` 與 `-prerelease`，
+	/// 每段都必須是非負整數。格式不對回 null。
+	static String? normalizeVersion(String raw) {
+		String s = raw.trim();
+		if (s.startsWith("v") || s.startsWith("V")) s = s.substring(1);
+		final int cut = s.indexOf(RegExp(r"[+\-]"));
+		if (cut >= 0) s = s.substring(0, cut);
+		if (s.isEmpty) return null;
+		final List<String> parts = s.split(".");
+		for (final String p in parts) {
+			final int? n = int.tryParse(p);
+			if (n == null || n < 0) return null;
+		}
+		return parts.map((String p) => int.parse(p).toString()).join(".");
+	}
+
+	/// 逐段數字比較（缺的段視為 0）：a > b 回正數、相等回 0、a < b 回負數。
+	/// 兩者都必須是 [normalizeVersion] 過的字串。
+	static int compareVersions(String a, String b) {
+		final List<int> pa = a.split(".").map(int.parse).toList();
+		final List<int> pb = b.split(".").map(int.parse).toList();
+		final int len = pa.length > pb.length ? pa.length : pb.length;
+		for (int i = 0; i < len; i++) {
+			final int x = i < pa.length ? pa[i] : 0;
+			final int y = i < pb.length ? pb[i] : 0;
+			if (x != y) return x.compareTo(y);
+		}
+		return 0;
+	}
+}

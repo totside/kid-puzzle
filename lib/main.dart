@@ -19,6 +19,7 @@ import "core/sprites/sprite_selection.dart";
 import "core/storage/gallery_repository.dart";
 import "core/storage/settings_repository.dart";
 import "core/system/interop.dart";
+import "core/update/update_checker.dart";
 import "firebase_options.dart";
 
 Future<void> main() async {
@@ -93,6 +94,10 @@ Future<void> main() async {
 		);
 	}).catchError((Object _) {}));
 
+	// Android：檢查 GitHub 有沒有新版（24 小時最多連線一次；其他平台 no-op）。
+	// fire-and-forget — 結果靠 ChangeNotifier 通知首頁齒輪紅點 / 家長頁提示卡。
+	unawaited(UpdateChecker.instance.check(settings));
+
 	runApp(
 		Provider<AudioService>.value(
 			value: audio,
@@ -106,7 +111,10 @@ Future<void> main() async {
 							value: gallery,
 							child: ChangeNotifierProvider<BackgroundAssetCache>.value(
 								value: assetCache,
-								child: const KidPuzzleApp(),
+								child: ChangeNotifierProvider<UpdateChecker>.value(
+									value: UpdateChecker.instance,
+									child: const KidPuzzleApp(),
+								),
 							),
 						),
 					),

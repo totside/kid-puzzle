@@ -53,6 +53,12 @@ class SettingsRepository {
 	/// 新版教學流程要強制重播時、把對應畫面常數 bump 即可。
 	static const String _kTutorialVersionPrefix = "tutorialVersion.";
 
+	/// 更新檢查（Android 限定，見 [UpdateChecker]）：上次實際連線檢查的時間
+	/// （epoch 毫秒）、以及查到且比當時 App 新的最新版本號（x.y.z）。
+	/// 屬於裝置端快取，不匯出到 .kpb 備份（見 [exportAll]）。
+	static const String _kUpdateCheckedAt = "updateCheckedAt";
+	static const String _kUpdateLatestVersion = "updateLatestVersion";
+
 	/// 舊版只存單一模式的 key；如果新版讀不到 [_kCutModes] 就退回讀它做遷移。
 	static const String _kLegacyCutMode = "cutMode";
 
@@ -368,6 +374,40 @@ class SettingsRepository {
 		}
 	}
 
+	/// 更新檢查：上次實際連線檢查的時間；從未檢查過回 null。
+	DateTime? get updateCheckedAt {
+		final Object? raw = _box.get(_kUpdateCheckedAt);
+		if (raw is! num) return null;
+		return DateTime.fromMillisecondsSinceEpoch(raw.toInt());
+	}
+
+	Future<void> setUpdateCheckedAt(DateTime value) async {
+		try {
+			await _box.put(_kUpdateCheckedAt, value.millisecondsSinceEpoch);
+		} catch (e) {
+			debugPrint("SettingsRepository.setUpdateCheckedAt failed: $e");
+		}
+	}
+
+	/// 更新檢查：快取的最新版本號（只在比當時 App 新時才存）；沒有回 null。
+	String? get updateLatestVersion {
+		final Object? raw = _box.get(_kUpdateLatestVersion);
+		return raw is String ? raw : null;
+	}
+
+	/// 傳 null 清掉快取（已是最新版、或使用者已更新）。
+	Future<void> setUpdateLatestVersion(String? value) async {
+		try {
+			if (value == null) {
+				await _box.delete(_kUpdateLatestVersion);
+			} else {
+				await _box.put(_kUpdateLatestVersion, value);
+			}
+		} catch (e) {
+			debugPrint("SettingsRepository.setUpdateLatestVersion failed: $e");
+		}
+	}
+
 	/// 讀指定畫面教學的「已看過版本號」，從未看過回 0。
 	int tutorialVersionSeen(String screen) {
 		return (_box.get("$_kTutorialVersionPrefix$screen") as int?) ?? 0;
@@ -385,11 +425,14 @@ class SettingsRepository {
 	/// 匯出用：把 settings box 內所有資料 dump 成純 JSON-friendly map。
 	///
 	/// 略過已知的 legacy / internal key（如 [_kEnabledSpriteSelectionsLegacy]），
-	/// 避免把過渡期的舊資料帶到備份檔。
+	/// 避免把過渡期的舊資料帶到備份檔；更新檢查的快取也是裝置端狀態，不匯出
+	/// （否則匯入到別台裝置會帶入不相干的檢查時間與版本號）。
 	Map<String, Object?> exportAll() {
 		const Set<String> skipKeys = <String>{
 			_kEnabledSpriteSelectionsLegacy,
 			_kLegacyCutMode,
+			_kUpdateCheckedAt,
+			_kUpdateLatestVersion,
 		};
 		final Map<String, Object?> out = <String, Object?>{};
 		for (final dynamic key in _box.keys) {

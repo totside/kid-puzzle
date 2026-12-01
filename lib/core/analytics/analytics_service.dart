@@ -164,6 +164,26 @@ class AnalyticsService {
 			_log("big_kid_mode_toggled", <String, Object?>{
 				"enabled": enabled,
 			});
+
+	// ===== 更新檢查（Android）=====
+
+	/// 實際連線查到比目前新的版本時送一次（24 小時內用快取判斷的不送）。
+	Future<void> logUpdateAvailable({
+		required String latestVersion,
+		required String currentVersion,
+	}) => _log("update_available", <String, Object?>{
+				"latest_version": latestVersion,
+				"current_version": currentVersion,
+			});
+
+	/// 家長頁更新提示卡點下「下載新版」（外連跳轉前送出）。
+	Future<void> logUpdateDownloadTap({
+		required String latestVersion,
+		required String currentVersion,
+	}) => _log("update_download_tap", <String, Object?>{
+				"latest_version": latestVersion,
+				"current_version": currentVersion,
+			});
 }
 
 /// 單一關卡的 Analytics 追蹤：開始時送 `level_start`，之後只會送一次

@@ -11,6 +11,7 @@ import "../../../core/routing/app_router.dart";
 import "../../../core/routing/route_observer.dart";
 import "../../../core/storage/settings_repository.dart";
 import "../../../core/system/interop.dart";
+import "../../../core/update/update_checker.dart";
 import "../../../shared/widgets/centered_showcase_bubble.dart";
 import "../../../shared/widgets/click_sound.dart";
 import "../../../shared/widgets/font_ready_signal.dart";
@@ -152,6 +153,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
 										onLongPressComplete: () => _enterParent(context),
 										bigKidMode:
 												context.read<SettingsRepository>().bigKidMode,
+										// Android 有新版時加小紅點（不跳對話框，首頁是小朋友在點的）
+										showBadge: context.watch<UpdateChecker>().hasUpdate,
 									),
 								),
 							),

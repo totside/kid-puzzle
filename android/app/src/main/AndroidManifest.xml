@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 網路：更新檢查（GitHub Releases API）、Firebase Analytics。
+         debug / profile 的 manifest 有宣告，release 必須在這裡明確宣告 -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- 圖庫匯入：Android 13+ 用 READ_MEDIA_IMAGES，舊版用 READ_EXTERNAL_STORAGE -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"

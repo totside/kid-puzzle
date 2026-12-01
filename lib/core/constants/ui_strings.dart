@@ -196,6 +196,12 @@ class ParentStrings {
 	static const String tipJarSubtitle = "自由打賞～";
 	static const String tipJarUrl = "https://buymeacoffee.com/mutsuntsai";
 
+	// 更新提示（Android）----
+	static String updateAvailable(String latest, String current) =>
+			"有新版本 $latest（目前 $current）";
+	static const String updateDownload = "下載新版";
+	static const String updateHint = "下載後點開檔案安裝即可，設定與自訂圖庫會保留。";
+
 	// 設定備份 ----
 	static const String backup = "設定備份";
 	static const String backupSubtitle = "匯出 / 匯入所有設定與自訂圖庫";
@@ -411,6 +417,9 @@ String _buildPreheatCharSet() {
 		ParentStrings.backupModeBodySuffix,
 		ParentStrings.backupModeReplace,
 		ParentStrings.backupModeMerge,
+		// 更新提示只在 Android 顯示（不需要 web 預熱），列出來保持「UI 字串都在清單裡」
+		ParentStrings.updateDownload,
+		ParentStrings.updateHint,
 		// GalleryStrings
 		GalleryStrings.title,
 		GalleryStrings.addGallery,

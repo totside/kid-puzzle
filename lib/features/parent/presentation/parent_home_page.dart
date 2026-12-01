@@ -12,6 +12,7 @@ import "../../../core/routing/app_router.dart";
 import "../../../core/sprites/sprite_registry.dart";
 import "../../../core/storage/settings_repository.dart";
 import "../../../core/system/interop.dart";
+import "../../../core/update/update_checker.dart";
 import "../../../shared/widgets/click_sound.dart";
 import "../../counting/domain/counting_round.dart";
 
@@ -61,6 +62,8 @@ class _ParentHomePageState extends State<ParentHomePage> {
 					child: ListView(
 						padding: const EdgeInsets.symmetric(vertical: 8),
 						children: <Widget>[
+							// Android 有新版時，最上方顯示更新提示卡
+							const _UpdateCard(),
 							_SectionTitle(text: ParentStrings.sectionContent),
 							ListTile(
 								leading: const Icon(Icons.category_outlined),
@@ -207,6 +210,74 @@ class _ParentHomePageState extends State<ParentHomePage> {
 			const SnackBar(
 				content: Text(ParentStrings.resetTutorialDone),
 				duration: Duration(seconds: 2),
+			),
+		);
+	}
+}
+
+/// 更新提示卡（Android 限定）：沒有新版時不佔空間。
+///
+/// 「下載新版」用外部瀏覽器開 GitHub 上最新 Release 的 APK，
+/// 不在 App 內下載安裝（也就不需要 REQUEST_INSTALL_PACKAGES 權限）。
+class _UpdateCard extends StatelessWidget {
+	const _UpdateCard();
+
+	@override
+	Widget build(BuildContext context) {
+		final UpdateChecker checker = context.watch<UpdateChecker>();
+		final String? latest = checker.latestVersion;
+		final String? current = checker.currentVersion;
+		if (latest == null || current == null) return const SizedBox.shrink();
+		return Card(
+			margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+			color: AppColors.primary.withValues(alpha: 0.08),
+			shape: RoundedRectangleBorder(
+				borderRadius: BorderRadius.circular(12),
+				side: const BorderSide(color: AppColors.primary),
+			),
+			child: Padding(
+				padding: const EdgeInsets.all(16),
+				child: Column(
+					crossAxisAlignment: CrossAxisAlignment.start,
+					children: <Widget>[
+						Row(
+							children: <Widget>[
+								const Icon(Icons.system_update, color: AppColors.primary),
+								const SizedBox(width: 12),
+								Expanded(
+									child: Text(
+										ParentStrings.updateAvailable(latest, current),
+										style: const TextStyle(
+											fontSize: 16,
+											fontWeight: FontWeight.bold,
+										),
+									),
+								),
+							],
+						),
+						const SizedBox(height: 8),
+						const Text(ParentStrings.updateHint),
+						const SizedBox(height: 12),
+						Align(
+							alignment: Alignment.centerRight,
+							child: FilledButton.icon(
+								style: FilledButton.styleFrom(
+									backgroundColor: AppColors.primary,
+									foregroundColor: Colors.white,
+								),
+								icon: const Icon(Icons.download),
+								label: const Text(ParentStrings.updateDownload),
+								onPressed: ClickSound.wrap(context, () {
+									AnalyticsService.instance.logUpdateDownloadTap(
+										latestVersion: latest,
+										currentVersion: current,
+									);
+									openExternalUrl(UpdateChecker.downloadUrl);
+								}),
+							),
+						),
+					],
+				),
 			),
 		);
 	}
