@@ -18,6 +18,7 @@ import io.flutter.plugin.common.MethodChannel
  *   已呼叫 startLockTask；實際是否進入釘選狀態可由 [isInLockTaskMode] 查。
  * - `disableLockTask`：解除 app pinning。idempotent。**注意**：某些機型解除後
  *   會回到螢幕鎖定畫面、這是 system 行為、無法繞過。
+ * - `setExitScreen`：目前的路由名稱（參數為字串），給閃退回報記錄當時的畫面（見 [ExitReporter]）。
  */
 class MainActivity : FlutterActivity() {
 
@@ -50,6 +51,11 @@ class MainActivity : FlutterActivity() {
 						} catch (e: Throwable) {
 							result.error("UNLOCK_TASK_FAILED", e.message, null)
 						}
+					}
+
+					"setExitScreen" -> {
+						ExitReporter.setScreen(call.arguments as? String ?: "none")
+						result.success(null)
 					}
 
 					else -> result.notImplemented()

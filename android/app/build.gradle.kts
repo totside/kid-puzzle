@@ -92,3 +92,11 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // 閃退回報（ExitReporter）直接用原生 Firebase SDK 送 app_exit。firebase_analytics 外掛把
+    // firebase-analytics 宣告成 implementation，App 這層編譯時看不到，所以另外加。
+    // BoM 版本跟 firebase_core 外掛的 FirebaseSDKVersion 一致（不一致時 Gradle 會取較新的）。
+    implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
+    implementation("com.google.firebase:firebase-analytics")
+}

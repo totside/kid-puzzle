@@ -118,6 +118,20 @@ class AnalyticsService {
 				"renderer": renderer,
 			});
 
+	// ===== 錯誤回報（Android）=====
+
+	/// Dart 沒接住的錯誤（App 沒有閃退），由 [ErrorReporter] 送出。
+	/// 參數與童行選一選的 `background_error` 相同：只帶類別與位置、不帶訊息。
+	/// 閃退本身是原生端（ExitReporter.kt）在下次啟動時送 `app_exit`。
+	Future<void> logBackgroundError({required String type, String? site}) =>
+			_log("background_error", <String, Object?>{
+				"crash_type": _truncate(type),
+				"crash_site": site == null ? null : _truncate(site),
+			});
+
+	/// GA 參數值上限 100 字元。
+	static String _truncate(String s) => s.length <= 100 ? s : s.substring(0, 100);
+
 	// ===== 載入效能 =====
 
 	/// Web：頁面開始載入到 Flutter 第一個畫面的時間。

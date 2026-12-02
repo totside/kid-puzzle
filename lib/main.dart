@@ -9,6 +9,7 @@ import "package:provider/provider.dart";
 
 import "app.dart";
 import "core/analytics/analytics_service.dart";
+import "core/analytics/error_reporter.dart";
 import "core/audio/audio_service.dart";
 import "core/audio/voice_service.dart";
 import "core/constants/asset_paths.dart";
@@ -32,6 +33,8 @@ Future<void> main() async {
 		);
 		AnalyticsService.instance.init();
 	} catch (_) {}
+	// Android：Dart 沒接住的錯誤送 background_error（閃退由原生端下次啟動時送 app_exit）
+	ErrorReporter.install();
 
 	// Web：禁止 Flutter 換頁堆 history。iOS Safari / PWA 邊緣手勢就無事可做。
 	installNoHistoryUrlStrategy();

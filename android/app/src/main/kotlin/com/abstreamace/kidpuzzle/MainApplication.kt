@@ -37,6 +37,13 @@ class MainApplication : Application() {
 		}
 	}
 
+	override fun onCreate() {
+		super.onCreate()
+		// 閃退回報：上一次不正常結束的原因在背景執行緒讀取、送成 app_exit（見 ExitReporter）
+		ExitReporter.install(this)
+		Thread({ ExitReporter.reportPrevious(this) }, "exit-reporter").start()
+	}
+
 	/** 只改傳給引擎的 API 版本，其他照舊。 */
 	private class ImpellerOnPieJNI : FlutterJNI() {
 		override fun init(

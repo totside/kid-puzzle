@@ -1,6 +1,7 @@
 import "package:flutter/material.dart";
 
 import "core/analytics/analytics_service.dart";
+import "core/analytics/error_reporter.dart";
 import "core/constants/app_colors.dart";
 import "core/constants/ui_strings.dart";
 import "core/network/background_asset_cache.dart";
@@ -99,8 +100,10 @@ class KidPuzzleApp extends StatelessWidget {
 			//   事件（didPopNext），用於從子頁面 pop 回來時重新檢查教學狀態等。
 			// - [FirebaseAnalyticsObserver]：自動送 screen_view 事件。未初始化時
 			//   為 null，這邊用 whereType 過濾掉。
+			// - [ExitScreenObserver]：Android 閃退回報記錄當時的畫面。
 			navigatorObservers: <NavigatorObserver>[
 				appRouteObserver,
+				ExitScreenObserver(),
 				BackgroundPriorityRouteObserver(BackgroundAssetCache.instance),
 				if (AnalyticsService.instance.observer != null)
 					AnalyticsService.instance.observer!,
