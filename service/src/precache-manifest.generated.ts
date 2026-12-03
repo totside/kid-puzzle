@@ -29,7 +29,7 @@ export const PRECACHE_MANIFEST: PrecacheEntry[] = [
 	},
 	{
 		"url": "index.html",
-		"revision": "5551adddc2f470ee8ef8405e9f1eb3c36ad8c7eb1f58b32d0ee0334913ba02d5"
+		"revision": "d9c17935afa9f0c3118b9f0ef778bf67bd44ce1701c4d1b7655379a74c7684a5"
 	},
 	{
 		"url": "manifest.json",

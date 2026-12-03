@@ -247,20 +247,29 @@
   <!-- 啟動 Flutter 前先註冊自製 service worker（取代 Flutter 內建的
        flutter_service_worker.js — 已棄用，build 時 --pwa-strategy=none）。
 
-       SW 對 same-origin 回應補 COOP=same-origin / COEP=credentialless headers，
-       讓 window.crossOriginIsolated === true，為未來 wasm renderer 鋪路。
+       SW 對 same-origin 回應補 COOP=same-origin / COEP / CORP=same-origin headers，
+       讓 window.crossOriginIsolated === true，給 wasm renderer 用。
+
+       COEP：Safari（含 iOS）用 require-corp，其它瀏覽器用 credentialless，
+       由註冊網址的 `?coep=` 參數告訴 SW。Safari 不支援 credentialless，
+       之前用 credentialless 時 Safari 永遠進不了隔離、reload 也沒用，
+       當時誤以為是 WebKit bug 而讓 Safari 直接放棄隔離（2026-12 改正）。
+       網址加 `?coep=require-corp` 可在其它瀏覽器強制測試 require-corp。
 
        Flow：
-       1. 註冊 SW（首次進站會等它 activate）
-       2. 判斷是否要嘗試 isolated：
-          - Safari（包含 iOS）→ 直接放棄、不檢查、不 reload。原因：實測
-            Safari 26.4 對「SW 注入 COOP/COEP 後 reload 進入 isolated」這條
-            路徑無法成立、會陷入無窮 reload（WebKit bug）。Safari 上 wasm
-            就跑單執行緒、不指望 isolated。
-          - 其它瀏覽器 → 檢查 crossOriginIsolated；true 載 Flutter、false reload
-       3. 兜底：sessionStorage 記 reload 次數，超過 2 次強制放棄、直接載 Flutter
-          以免任何未知 edge case 把使用者卡在 reload loop。
-       不支援 SW 的環境（例如 in-app browser）直接跳過、繼續載入 Flutter。 -->
+       1. 註冊 SW（有新版在安裝就等它 activate）
+       2. 已隔離 → 載 Flutter
+       3. 沒隔離：
+          - 這份文件本來就由「這一版」SW 送出（載入當下的 controller.scriptURL
+            相同）→ reload 也不會變，直接放棄、載 Flutter（單執行緒）。
+            不能看註冊後的 controller：新版 SW skipWaiting 會接管已開著的頁面，
+            但這份文件的標頭仍是舊版 SW 給的。
+          - 否則 reload 一次，讓 SW 接手補 headers
+       4. 兜底：sessionStorage 記 reload 次數 + 時間（15 秒內有效），超過 2 次
+          強制放棄、直接載 Flutter，以免未知 edge case 把使用者卡在 reload loop。
+       不支援 SW 的環境（例如 in-app browser）直接跳過、繼續載入 Flutter。
+
+       網址加 `?coi-debug` 會在左下角顯示隔離狀態與跨域資源載入失敗紀錄（實機除錯用）。 -->
   <script>
     (function () {
       // 1. Feature detect：缺以下任一者就視為過舊、顯示遮罩並停止後續載入
@@ -300,25 +309,81 @@
       });
 
       // sessionStorage 是同 origin（totside.github.io）所有網站共用的，key 要加前綴
-      var RELOAD_KEY = "kid-puzzle:isolatedReloadCount";
+      var RELOAD_KEY = "kid-puzzle:isolatedReload";
       var MAX_RELOADS = 2;
+      // 計數只在這段時間內有效：reload 是連續發生的，超過就視為新的一次進站，
+      // 避免之前失敗留下的計數讓之後永遠不再嘗試。
+      var RELOAD_WINDOW_MS = 15000;
 
       // sessionStorage 在隱私模式 / 嚴格隱私設定下 set/get 可能 throw；
       // 任何 throw 都當作 0 / no-op，絕對不能讓 storage 問題阻斷 Flutter 載入。
       function getReloadCount() {
         try {
-          return parseInt(sessionStorage.getItem(RELOAD_KEY) || "0", 10) || 0;
+          var parts = (sessionStorage.getItem(RELOAD_KEY) || "").split(",");
+          var n = parseInt(parts[0], 10) || 0;
+          var t = parseInt(parts[1], 10) || 0;
+          return Date.now() - t < RELOAD_WINDOW_MS ? n : 0;
         } catch (_) { return 0; }
       }
       function setReloadCount(n) {
-        try { sessionStorage.setItem(RELOAD_KEY, String(n)); } catch (_) {}
+        try { sessionStorage.setItem(RELOAD_KEY, n + "," + Date.now()); } catch (_) {}
       }
       function clearReloadCount() {
-        try { sessionStorage.removeItem(RELOAD_KEY); } catch (_) {}
+        try {
+          sessionStorage.removeItem(RELOAD_KEY);
+          sessionStorage.removeItem("kid-puzzle:isolatedReloadCount"); // 舊格式
+        } catch (_) {}
       }
 
-      function loadFlutter() {
-        clearReloadCount(); // 成功載入就重置計數
+      // ---- ?coi-debug：實機除錯用的隔離狀態面板 ----
+      var coiDebug = /[?&]coi-debug\b/.test(location.search);
+      var debugLines = [];
+      var debugEl = null;
+      function debugLog(line) {
+        if (!coiDebug) return;
+        debugLines.push(line);
+        if (!debugEl) {
+          debugEl = document.createElement("pre");
+          debugEl.style.cssText = "position:fixed;left:4px;bottom:4px;z-index:2147483647;" +
+            "margin:0;padding:6px 8px;max-width:70vw;max-height:60vh;overflow:auto;" +
+            "background:rgba(0,0,0,.75);color:#0f0;font:11px/1.35 monospace;" +
+            "white-space:pre-wrap;word-break:break-all;pointer-events:none;border-radius:4px";
+          document.body.appendChild(debugEl);
+        }
+        debugEl.textContent = debugLines.join("\n");
+      }
+      if (coiDebug) {
+        // 被 COEP 擋下的跨域 script / img / link 會在元素上觸發 error（不冒泡、用 capture 接）
+        window.addEventListener("error", function (e) {
+          var t = e.target;
+          if (t && t !== window && (t.src || t.href)) {
+            debugLog("載入失敗 <" + t.tagName.toLowerCase() + "> " + (t.src || t.href));
+          }
+        }, true);
+        window.addEventListener("unhandledrejection", function (e) {
+          debugLog("unhandled: " + String(e.reason).slice(0, 200));
+        });
+      }
+
+      function loadFlutter(reason) {
+        clearReloadCount(); // 載入就重置計數
+        debugLog("載入 Flutter（" + reason + "）");
+        debugLog("crossOriginIsolated=" + window.crossOriginIsolated +
+          " SAB=" + (typeof SharedArrayBuffer));
+        var c = navigator.serviceWorker && navigator.serviceWorker.controller;
+        debugLog("controller=" + (c ? c.scriptURL.replace(/^.*\//, "") : "無"));
+        if (coiDebug) {
+          // Flutter 起來後列出跨域資源（看 Firebase / GA / 字型有沒有載到）
+          setTimeout(function () {
+            var entries = performance.getEntriesByType("resource");
+            for (var i = 0; i < entries.length; i++) {
+              var u = entries[i].name;
+              if (u.indexOf(location.origin) === 0) continue;
+              debugLog("跨域 " + entries[i].initiatorType + " " +
+                (entries[i].responseStatus || "") + " " + u.slice(0, 90));
+            }
+          }, 8000);
+        }
         var s = document.createElement("script");
         s.src = "flutter_bootstrap.js";
         s.async = true;
@@ -333,9 +398,40 @@
         return /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua);
       }
 
+      // Safari 不支援 COEP: credentialless，要用 require-corp 才進得了隔離。
+      var forceRequireCorp = /[?&]coep=require-corp\b/.test(location.search);
+      var coep = isSafari() || forceRequireCorp ? "require-corp" : "credentialless";
+      var swUrl = "sw.js?coep=" + coep;
+      var swHref = new URL(swUrl, location.href).href;
+      // 這份文件是由哪個 SW 送出的：要在註冊前記下。新版 SW 啟用（skipWaiting）
+      // 時會直接接管已開著的頁面，之後的 controller 就不代表這份文件的標頭了。
+      var initialController = "serviceWorker" in navigator && navigator.serviceWorker.controller ?
+        navigator.serviceWorker.controller.scriptURL : null;
+
+      // ?coi-reset：移除本專案的 SW 註冊與快取（只動 kid-puzzle- 前綴的），
+      // 再以不帶參數的網址重新開啟，等同第一次進站。實機除錯用。
+      function resetAndReload() {
+        var scope = new URL("./", location.href).href;
+        var url = new URL(location.href);
+        url.searchParams.delete("coi-reset");
+        clearReloadCount();
+        Promise.all([
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            return Promise.all(regs.filter(function (r) { return r.scope === scope; })
+              .map(function (r) { return r.unregister(); }));
+          }),
+          caches.keys().then(function (keys) {
+            return Promise.all(keys.filter(function (k) { return k.indexOf("kid-puzzle-") === 0; })
+              .map(function (k) { return caches.delete(k); }));
+          }),
+        ]).catch(function () {}).then(function () {
+          location.replace(url.href);
+        });
+      }
+
       function startBootstrap() {
         if (!("serviceWorker" in navigator)) {
-          loadFlutter();
+          loadFlutter("不支援 SW");
           return;
         }
 
@@ -346,43 +442,52 @@
           navigator.serviceWorker.getRegistrations().then(function (regs) {
             for (var i = 0; i < regs.length; i++) regs[i].unregister();
           }).catch(function () {});
-          loadFlutter();
+          loadFlutter("dev 模式");
           return;
         }
 
-        // 兜底：reload 過頭 → 放棄 isolated、直接載
+        if (/[?&]coi-reset\b/.test(location.search)) {
+          resetAndReload();
+          return;
+        }
+
         var reloadCount = getReloadCount();
-        if (reloadCount >= MAX_RELOADS) {
-          loadFlutter();
-          return;
-        }
+        debugLog("COEP=" + coep + " reload 次數=" + reloadCount);
+        debugLog("文件來源 SW=" + (initialController ? initialController.replace(/^.*\//, "") : "無"));
 
-        navigator.serviceWorker.register("sw.js").then(function (reg) {
+        navigator.serviceWorker.register(swUrl).then(function (reg) {
+          // 有新版在安裝 / 等待就等它 activated（SW 有 skipWaiting）；
+          // 不能只看 reg.active，那可能是即將被取代的舊版。
           function whenActive() {
-            if (reg.active) return Promise.resolve();
+            var sw = reg.installing || reg.waiting;
+            if (!sw) return Promise.resolve();
             return new Promise(function (resolve) {
-              var sw = reg.installing || reg.waiting;
-              if (!sw) { resolve(); return; }
               sw.addEventListener("statechange", function () {
-                if (sw.state === "activated") resolve();
+                if (sw.state === "activated" || sw.state === "redundant") resolve();
               });
             });
           }
           whenActive().then(function () {
-            // Safari：放棄 isolated、直接載（reload 也救不了）
-            if (isSafari()) {
-              loadFlutter();
+            if (window.crossOriginIsolated) {
+              loadFlutter("已隔離");
               return;
             }
-            if (window.crossOriginIsolated) {
-              loadFlutter();
-            } else {
-              setReloadCount(reloadCount + 1);
-              window.location.reload();
+            // 這份文件本來就是由這一版 SW（含 coep 參數）送出、headers 也補了卻沒隔離：
+            // reload 不會有不同結果，直接放棄。不能看現在的 controller（見 initialController）。
+            if (initialController === swHref) {
+              loadFlutter("SW 已接手但未隔離");
+              return;
             }
+            // 兜底：reload 過頭 → 放棄 isolated、直接載
+            if (reloadCount >= MAX_RELOADS) {
+              loadFlutter("reload 次數已達上限");
+              return;
+            }
+            setReloadCount(reloadCount + 1);
+            window.location.reload();
           });
-        }).catch(function () {
-          loadFlutter();
+        }).catch(function (err) {
+          loadFlutter("SW 註冊失敗：" + err);
         });
       }
     })();

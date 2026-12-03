@@ -19,6 +19,7 @@ polka()
 		res.end();
 	})
 	.use(BASE, sirv("build/web", { single: true, dev: true }))
-	.listen(PORT, () => {
+	// 只聽本機：要給手機測試時經由 tunnel-gateway 轉發（base 同為 /kid-puzzle/）
+	.listen(PORT, "127.0.0.1", () => {
 		console.log(`→ http://localhost:${PORT}${BASE}`);
 	});

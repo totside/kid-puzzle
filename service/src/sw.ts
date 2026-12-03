@@ -8,10 +8,14 @@
 //    （Flutter build 產物 main.dart.js / canvaskit / assets 都走這條）。
 // 3. COOP/COEP headers：對所有 same-origin 回應補上
 //    Cross-Origin-Opener-Policy: same-origin
-//    Cross-Origin-Embedder-Policy: credentialless
-//    讓頁面 `crossOriginIsolated === true`，為未來 wasm renderer 鋪路。
+//    Cross-Origin-Embedder-Policy: credentialless（Safari 用 require-corp）
+//    Cross-Origin-Resource-Policy: same-origin
+//    讓頁面 `crossOriginIsolated === true`，給 wasm renderer 用。
 //    credentialless 模式跨域子資源（esm.sh / fonts.gstatic 等）不需要對方
 //    回 CORP header 也能載入（不附 cookie）。
+//    但 Safari 不支援 credentialless（頁面永遠進不了隔離），所以 Safari 改用
+//    require-corp：跨域子資源要以 CORS 模式載入或對方回 CORP header。
+//    用哪一種由頁面註冊時的網址參數 `?coep=` 決定（見 web/index.html）。
 //
 // 實作關鍵：headers 注入透過 Workbox 的 `handlerWillRespond` plugin hook，
 // 不是另開 fetch listener — 否則會跟 Workbox 的 router 互搶 respondWith
@@ -68,10 +72,17 @@ function cacheName(name: string): string {
 // 補 COOP/COEP headers + 對 application/wasm 拿掉 Content-Encoding。
 // 抽成 pure function 方便手寫 handler（sprite reconcile）也能呼叫、與
 // Workbox plugin 行為一致。
+// 註冊網址的 `?coep=require-corp` 指定 require-corp，其餘一律 credentialless。
+const COEP = new URL(self.location.href).searchParams.get("coep") === "require-corp" ?
+	"require-corp" : "credentialless";
+
 function applyHeaders(response: Response): Response {
+	// 跨域 no-cors 的 opaque 回應 status 是 0，不能拿來 new Response，原樣回傳。
+	if (response.type === "opaque" || response.type === "opaqueredirect") return response;
 	const headers = new Headers(response.headers);
 	headers.set("Cross-Origin-Opener-Policy", "same-origin");
-	headers.set("Cross-Origin-Embedder-Policy", "credentialless");
+	headers.set("Cross-Origin-Embedder-Policy", COEP);
+	headers.set("Cross-Origin-Resource-Policy", "same-origin");
 
 	const isWasm = (headers.get("Content-Type") ?? "").includes("application/wasm");
 	if (isWasm) {
