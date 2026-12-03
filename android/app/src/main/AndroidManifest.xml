@@ -38,6 +38,11 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- 關掉 GA 的自動畫面回報（類別一定是 MainActivity，與童行選一選撞名）；
+             screen_view 改由 Dart 端換頁時送，screen_class 固定為 KidPuzzle -->
+        <meta-data
+            android:name="google_analytics_automatic_screen_reporting_enabled"
+            android:value="false" />
         <!-- 3D（數數看）用的 flutter_scene 建立在 Flutter GPU 上，Android 要明確開啟 -->
         <meta-data
             android:name="io.flutter.embedding.android.EnableFlutterGPU"

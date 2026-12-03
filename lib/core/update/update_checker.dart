@@ -1,11 +1,28 @@
 import "dart:async";
 
 import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
 import "package:package_info_plus/package_info_plus.dart";
 
 import "../analytics/analytics_service.dart";
 import "../storage/settings_repository.dart";
+import "../system/interop.dart";
 import "release_fetch_io.dart" if (dart.library.js_interop) "release_fetch_web.dart";
+
+/// [UpdateChecker.startDownload] 的結果。
+enum UpdateDownloadResult {
+	/// 已交給系統 DownloadManager 下載（進度與完成顯示在通知列）
+	started,
+
+	/// 上一次的下載還在進行中，沒有重複下載
+	alreadyRunning,
+
+	/// DownloadManager 不能用，改用瀏覽器開下載網址
+	browser,
+
+	/// 都失敗了
+	failed,
+}
 
 /// Android 版的更新檢查。
 ///
@@ -27,7 +44,9 @@ class UpdateChecker extends ChangeNotifier {
 	static const String _apiUrl =
 			"https://api.github.com/repos/totside/kid-puzzle/releases/latest";
 
-	/// 「下載新版」按鈕開的網址（`tools/release.ps1` 上傳的固定檔名）。
+	static const MethodChannel _channel = MethodChannel("kid_puzzle/system");
+
+	/// 「下載新版」下載的網址（`tools/release.ps1` 上傳的固定檔名）。
 	static const String downloadUrl =
 			"https://github.com/totside/kid-puzzle/releases/latest/download/kid-puzzle.apk";
 
@@ -115,6 +134,33 @@ class UpdateChecker extends ChangeNotifier {
 			await settings.setUpdateLatestVersion(null);
 			_setLatest(null);
 		}
+	}
+
+	/// 家長頁「下載新版」：交給原生端用系統 DownloadManager 下載（見 UpdateDownloader.kt）。
+	///
+	/// 不用瀏覽器開下載網址：Chrome 約 150 版起用 Custom Tab 下載 APK 常卡在 100% 不會完成。
+	/// 原生端失敗或沒有這個 channel 時，退回用瀏覽器開。
+	Future<UpdateDownloadResult> startDownload() async {
+		try {
+			final String? r = await _channel.invokeMethod<String>(
+				"downloadUpdate",
+				<String, String>{"url": downloadUrl, "version": _latestVersion ?? "latest"},
+			);
+			switch (r) {
+				case "started":
+					return UpdateDownloadResult.started;
+				case "already_running":
+					return UpdateDownloadResult.alreadyRunning;
+				case "browser":
+					return UpdateDownloadResult.browser;
+				case "failed":
+					return UpdateDownloadResult.failed;
+			}
+		} catch (e) {
+			debugPrint("UpdateChecker.startDownload failed: $e");
+		}
+		openExternalUrl(downloadUrl);
+		return UpdateDownloadResult.browser;
 	}
 
 	void _setLatest(String? value) {

@@ -1,5 +1,6 @@
 import "package:firebase_analytics/firebase_analytics.dart";
 import "package:flutter/foundation.dart";
+import "package:flutter/widgets.dart";
 
 /// Firebase Analytics 薄包裝。
 ///
@@ -17,19 +18,19 @@ class AnalyticsService {
 
 	FirebaseAnalytics? _ga;
 
-	/// 用 [FirebaseAnalyticsObserver] 接到 Navigator → 自動送 screen_view。
-	FirebaseAnalyticsObserver? _observer;
+	/// 接到 Navigator → 換頁自動送 screen_view（見 [_ScreenViewObserver]）。
+	NavigatorObserver? _observer;
 
 	/// 必須在 [Firebase.initializeApp] 之後呼叫。失敗一律靜默吞掉。
 	void init() {
 		try {
 			_ga = FirebaseAnalytics.instance;
-			_observer = FirebaseAnalyticsObserver(analytics: _ga!);
+			_observer = _ScreenViewObserver(_ga!);
 		} catch (_) {}
 	}
 
 	/// 給 [MaterialApp.navigatorObservers] 用；未初始化時為 null。
-	FirebaseAnalyticsObserver? get observer => _observer;
+	NavigatorObserver? get observer => _observer;
 
 	/// 布林轉成事件參數 / 使用者屬性可用的字串。
 	static String flag(bool value) => value ? "true" : "false";
@@ -275,5 +276,49 @@ class LevelTracker {
 			} else
 				"drop_miss_count": dropMissCount,
 		});
+	}
+}
+
+/// 換頁時送 screen_view（取代 [FirebaseAnalyticsObserver]，行為相同，只多帶 screen_class）。
+///
+/// 童行選一選與本 App 在同一個 GA 資源，原本兩邊的畫面類別都是 `MainActivity`
+/// （[FirebaseAnalyticsObserver] 不帶 screen_class，Android 原生 SDK 會補上目前的
+/// Activity 名稱），「頁面標題和畫面類別」報表分不出來，所以固定帶 [screenClass]。
+/// 自動收集的事件（user_engagement 等）帶的是最後一次 screen_view 的畫面類別，也會跟著變。
+/// Android 的自動畫面回報（Activity 切換時送、類別一定是 MainActivity）在
+/// AndroidManifest 以 `google_analytics_automatic_screen_reporting_enabled` 關掉。
+/// Activity 本身不改名：它是桌面圖示的進入點，改名後部分啟動器上已放好的圖示會失效。
+class _ScreenViewObserver extends RouteObserver<ModalRoute<dynamic>> {
+	_ScreenViewObserver(this._analytics);
+
+	/// 童行選一選用 `KidChoice`。
+	static const String screenClass = "KidPuzzle";
+
+	final FirebaseAnalytics _analytics;
+
+	void _send(Route<dynamic> route) {
+		final String? name = route.settings.name;
+		if (name == null) return;
+		_analytics
+			.logScreenView(screenName: name, screenClass: screenClass)
+			.catchError((Object _) {});
+	}
+
+	@override
+	void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+		super.didPush(route, previousRoute);
+		if (route is PageRoute) _send(route);
+	}
+
+	@override
+	void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+		super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
+		if (newRoute is PageRoute) _send(newRoute);
+	}
+
+	@override
+	void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+		super.didPop(route, previousRoute);
+		if (previousRoute is PageRoute && route is PageRoute) _send(previousRoute);
 	}
 }

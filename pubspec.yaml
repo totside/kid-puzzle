@@ -1,7 +1,7 @@
 name: kid_puzzle
 description: "童行動動腦"
 publish_to: "none"
-version: 0.4.3+16
+version: 0.4.4+17
 
 environment:
   sdk: ^3.11.5

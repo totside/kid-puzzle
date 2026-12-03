@@ -19,6 +19,8 @@ import io.flutter.plugin.common.MethodChannel
  * - `disableLockTask`：解除 app pinning。idempotent。**注意**：某些機型解除後
  *   會回到螢幕鎖定畫面、這是 system 行為、無法繞過。
  * - `setExitScreen`：目前的路由名稱（參數為字串），給閃退回報記錄當時的畫面（見 [ExitReporter]）。
+ * - `downloadUpdate`：以系統 DownloadManager 下載新版 APK（參數 `url`、`version`），
+ *   回傳 started / already_running / browser / failed（見 [UpdateDownloader]）。
  */
 class MainActivity : FlutterActivity() {
 
@@ -56,6 +58,16 @@ class MainActivity : FlutterActivity() {
 					"setExitScreen" -> {
 						ExitReporter.setScreen(call.arguments as? String ?: "none")
 						result.success(null)
+					}
+
+					"downloadUpdate" -> {
+						val url = call.argument<String>("url")
+						val version = call.argument<String>("version")
+						if (url == null || version == null) {
+							result.error("BAD_ARGS", "url / version required", null)
+						} else {
+							result.success(UpdateDownloader.start(this, url, version))
+						}
 					}
 
 					else -> result.notImplemented()

@@ -98,8 +98,8 @@ class KidPuzzleApp extends StatelessWidget {
 			// 全域 NavigatorObserver：
 			// - [appRouteObserver]：頁面用 RouteAware 監聽「自己再次成為 top route」
 			//   事件（didPopNext），用於從子頁面 pop 回來時重新檢查教學狀態等。
-			// - [FirebaseAnalyticsObserver]：自動送 screen_view 事件。未初始化時
-			//   為 null，這邊用 whereType 過濾掉。
+			// - [AnalyticsService.observer]：換頁自動送 screen_view 事件。未初始化時
+			//   為 null，不加入。
 			// - [ExitScreenObserver]：Android 閃退回報記錄當時的畫面。
 			navigatorObservers: <NavigatorObserver>[
 				appRouteObserver,

@@ -200,7 +200,12 @@ class ParentStrings {
 	static String updateAvailable(String latest, String current) =>
 			"有新版本 $latest（目前 $current）";
 	static const String updateDownload = "下載新版";
-	static const String updateHint = "下載後點開檔案安裝即可，設定與自訂圖庫會保留。";
+	static const String updateHint =
+			"下載進度會顯示在通知列，完成後點通知列的「下載完成」安裝即可，設定與自訂圖庫會保留。";
+	static const String updateDownloadStarted = "開始下載新版，完成後請點通知列的「下載完成」安裝";
+	static const String updateDownloadRunning = "正在下載中，完成後請點通知列的「下載完成」安裝";
+	static const String updateDownloadBrowser = "已用瀏覽器開啟下載，下載後點開檔案安裝";
+	static const String updateDownloadFailed = "無法開始下載，請稍後再試";
 
 	// 設定備份 ----
 	static const String backup = "設定備份";

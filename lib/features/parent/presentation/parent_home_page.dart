@@ -267,12 +267,23 @@ class _UpdateCard extends StatelessWidget {
 								),
 								icon: const Icon(Icons.download),
 								label: const Text(ParentStrings.updateDownload),
-								onPressed: ClickSound.wrap(context, () {
-									AnalyticsService.instance.logUpdateDownloadTap(
+								onPressed: ClickSound.wrap(context, () async {
+									unawaited(AnalyticsService.instance.logUpdateDownloadTap(
 										latestVersion: latest,
 										currentVersion: current,
-									);
-									openExternalUrl(UpdateChecker.downloadUrl);
+									));
+									final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+									final UpdateDownloadResult result =
+											await UpdateChecker.instance.startDownload();
+									messenger.showSnackBar(SnackBar(
+										content: Text(switch (result) {
+											UpdateDownloadResult.started => ParentStrings.updateDownloadStarted,
+											UpdateDownloadResult.alreadyRunning => ParentStrings.updateDownloadRunning,
+											UpdateDownloadResult.browser => ParentStrings.updateDownloadBrowser,
+											UpdateDownloadResult.failed => ParentStrings.updateDownloadFailed,
+										}),
+										duration: const Duration(seconds: 5),
+									));
 								}),
 							),
 						),
