@@ -1,6 +1,6 @@
 // 自製 service worker（取代 Flutter 內建的 flutter_service_worker.js）。
 //
-// 三個職責：
+// 職責：
 // 1. precache：對 web/ 內已知的靜態檔做 install-time precache（清單由
 //    rsbuild plugin 在 build 時掃 web/ + SHA256 hash 寫到
 //    precache-manifest.generated.ts，SW import 過來）。
@@ -8,14 +8,14 @@
 //    （Flutter build 產物 main.dart.js / canvaskit / assets 都走這條）。
 // 3. COOP/COEP headers：對所有 same-origin 回應補上
 //    Cross-Origin-Opener-Policy: same-origin
-//    Cross-Origin-Embedder-Policy: credentialless（Safari 用 require-corp）
+//    Cross-Origin-Embedder-Policy: require-corp
 //    Cross-Origin-Resource-Policy: same-origin
 //    讓頁面 `crossOriginIsolated === true`，給 wasm renderer 用。
-//    credentialless 模式跨域子資源（esm.sh / fonts.gstatic 等）不需要對方
-//    回 CORP header 也能載入（不附 cookie）。
-//    但 Safari 不支援 credentialless（頁面永遠進不了隔離），所以 Safari 改用
-//    require-corp：跨域子資源要以 CORS 模式載入或對方回 CORP header。
-//    用哪一種由頁面註冊時的網址參數 `?coep=` 決定（見 web/index.html）。
+//    所有瀏覽器都用 require-corp（2026-12-05 起）：Safari 不支援 credentialless，
+//    之前分成「Safari 用 require-corp、其它用 credentialless」。
+// 4. 跨域 no-cors 請求改用 CORS 重抓（見 handleCrossOriginNoCors）：require-corp 會擋
+//    沒有 CORP 的 no-cors 跨域資源（沒加 crossorigin 的 <img>／<script>、第三方程式
+//    自己插入的資源）。對方有 CORS 就能補救，頁面不用改。
 //
 // 實作關鍵：headers 注入透過 Workbox 的 `handlerWillRespond` plugin hook，
 // 不是另開 fetch listener — 否則會跟 Workbox 的 router 互搶 respondWith
@@ -72,17 +72,17 @@ function cacheName(name: string): string {
 // 補 COOP/COEP headers + 對 application/wasm 拿掉 Content-Encoding。
 // 抽成 pure function 方便手寫 handler（sprite reconcile）也能呼叫、與
 // Workbox plugin 行為一致。
-// 註冊網址的 `?coep=require-corp` 指定 require-corp，其餘一律 credentialless。
-const COEP = new URL(self.location.href).searchParams.get("coep") === "require-corp" ?
-	"require-corp" : "credentialless";
-
 function applyHeaders(response: Response): Response {
 	// 跨域 no-cors 的 opaque 回應 status 是 0，不能拿來 new Response，原樣回傳。
 	if (response.type === "opaque" || response.type === "opaqueredirect") return response;
 	const headers = new Headers(response.headers);
-	headers.set("Cross-Origin-Opener-Policy", "same-origin");
-	headers.set("Cross-Origin-Embedder-Policy", COEP);
-	headers.set("Cross-Origin-Resource-Policy", "same-origin");
+	// 隔離用的標頭只補在 same-origin 回應上；跨域的 CORS 回應不檢查 CORP，不必動。
+	// （從 Cache Storage 取出的回應 url 仍是原網址；SW 自己產生的回應 url 是空字串）
+	if (!response.url || new URL(response.url).origin === self.location.origin) {
+		headers.set("Cross-Origin-Opener-Policy", "same-origin");
+		headers.set("Cross-Origin-Embedder-Policy", "require-corp");
+		headers.set("Cross-Origin-Resource-Policy", "same-origin");
+	}
 
 	const isWasm = (headers.get("Content-Type") ?? "").includes("application/wasm");
 	if (isWasm) {
@@ -203,7 +203,41 @@ registerRoute(
 	}),
 );
 
-// 3. 其它一律 stale-while-revalidate（同 cache 名稱避免與 precache 衝突）。
+// 3. 跨域 no-cors 請求：改用 CORS 重抓再包裝（POC 在 Chrome 與 iOS Safari 驗證過）。
+//
+// require-corp 下，no-cors 的跨域回應沒有 `Cross-Origin-Resource-Policy` 就會被擋。
+// 對方有 CORS 時，SW 用 CORS 模式重抓、補上 `CORP: cross-origin` 包成新回應，頁面就能用，
+// 不用替每個 <img>／<script> 加 crossorigin（第三方程式插入的資源也改不到）。
+// 不帶 cookie（credentials: omit），跟 credentialless 的行為一樣。
+//
+// 兩段式：CORS 重抓失敗（對方沒有 CORS，例如只有 CORP 的 gstatic 圖）就退回原樣
+// 抓取，交回不透明回應，由瀏覽器照常檢查 CORP。CORS 與 CORP 都沒有的資源救不了，
+// 這是 require-corp 與 credentialless 唯一的實質差別。
+// 失敗過的 origin 記在記憶體裡，之後直接走原樣抓取，不重複多發一次請求。
+// 本來就是 CORS 模式的請求（fetch()、有 crossorigin 的標籤）不經過這裡。
+const noCorsOrigins = new Set<string>();
+
+async function handleCrossOriginNoCors(request: Request): Promise<Response> {
+	const origin = new URL(request.url).origin;
+	if (!noCorsOrigins.has(origin)) {
+		try {
+			const r = await fetch(request.url, { mode: "cors", credentials: "omit" });
+			const headers = new Headers(r.headers);
+			headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+			return new Response(r.body, { status: r.status, statusText: r.statusText, headers });
+		} catch {
+			noCorsOrigins.add(origin);
+		}
+	}
+	return fetch(request);
+}
+
+registerRoute(
+	({ url, request }) => url.origin !== self.location.origin && request.mode === "no-cors",
+	({ request }) => handleCrossOriginNoCors(request),
+);
+
+// 4. 其它一律 stale-while-revalidate（同 cache 名稱避免與 precache 衝突）。
 const RUNTIME_CACHE = cacheName("runtime");
 
 setDefaultHandler(new StaleWhileRevalidate({
