@@ -7,6 +7,12 @@ import "package:url_launcher/url_launcher.dart";
 
 Future<void> requestFullscreenLandscapeImpl() async {}
 
+void installAutoFullscreenImpl() {}
+
+void setAutoFullscreenPausedImpl(bool paused) {}
+
+void setPortraitAllowedImpl(bool allowed) {}
+
 void dispatchFontsReadyEventImpl() {}
 
 void installNoHistoryUrlStrategyImpl() {}

@@ -5,7 +5,6 @@ import "package:flutter/material.dart";
 import "package:package_info_plus/package_info_plus.dart";
 import "package:provider/provider.dart";
 
-import "../../../core/constants/app_colors.dart";
 import "../../../core/constants/ui_strings.dart";
 import "../../../core/storage/backup_io.dart";
 import "../../../core/storage/backup_service.dart";
@@ -13,6 +12,7 @@ import "../../../core/storage/gallery_repository.dart";
 import "../../../core/storage/settings_repository.dart";
 import "../../../shared/models/gallery_set.dart";
 import "../../../shared/widgets/click_sound.dart";
+import "widgets/parent_theme.dart";
 
 /// 設定備份頁：匯出 / 匯入。
 ///
@@ -36,28 +36,30 @@ class _BackupPageState extends State<BackupPage> {
 		return Scaffold(
 			appBar: AppBar(
 				title: const Text(ParentStrings.backupTitle),
-				backgroundColor: AppColors.primary,
-				foregroundColor: Colors.white,
 			),
 			body: Center(
 				child: ConstrainedBox(
-					constraints: const BoxConstraints(maxWidth: 480),
+					constraints: const BoxConstraints(maxWidth: 520),
 					child: ListView(
-						padding: const EdgeInsets.symmetric(vertical: 8),
+						padding: const EdgeInsets.only(bottom: 24),
 						children: <Widget>[
+							ParentSection(
+								children: <Widget>[
 							ListTile(
-								leading: const Icon(Icons.file_upload_outlined),
+								leading: const ParentIcon(Icons.file_upload_outlined, tint: ParentTint.sky),
 								title: const Text(ParentStrings.backupExport),
 								subtitle: const Text(ParentStrings.backupExportSubtitle),
 								enabled: !_busy,
 								onTap: _busy ? null : ClickSound.wrap(context, _doExport),
 							),
 							ListTile(
-								leading: const Icon(Icons.file_download_outlined),
+								leading: const ParentIcon(Icons.file_download_outlined, tint: ParentTint.grass),
 								title: const Text(ParentStrings.backupImport),
 								subtitle: const Text(ParentStrings.backupImportSubtitle),
 								enabled: !_busy,
 								onTap: _busy ? null : ClickSound.wrap(context, _doImport),
+							),
+								],
 							),
 							if (_busy)
 								const Padding(

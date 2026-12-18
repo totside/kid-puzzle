@@ -6,6 +6,7 @@ import "core/constants/app_colors.dart";
 import "core/constants/ui_strings.dart";
 import "core/network/background_asset_cache.dart";
 import "core/routing/app_router.dart";
+import "core/routing/top_route_observer.dart";
 import "core/routing/background_priority_observer.dart";
 import "core/routing/route_observer.dart";
 import "core/system/interop.dart";
@@ -104,6 +105,7 @@ class KidPuzzleApp extends StatelessWidget {
 			navigatorObservers: <NavigatorObserver>[
 				appRouteObserver,
 				ExitScreenObserver(),
+				TopRouteObserver(),
 				BackgroundPriorityRouteObserver(BackgroundAssetCache.instance),
 				if (AnalyticsService.instance.observer != null)
 					AnalyticsService.instance.observer!,

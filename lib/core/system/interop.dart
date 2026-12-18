@@ -11,6 +11,19 @@ import "interop_stub.dart" if (dart.library.js_interop) "interop_web.dart";
 /// 失敗（瀏覽器不支援、user 拒絕、已是全螢幕）一律靜默吞掉。
 Future<void> requestFullscreenLandscape() => requestFullscreenLandscapeImpl();
 
+/// 手機瀏覽器（非 PWA）離開全螢幕後，下一次觸碰畫面就重新進入全螢幕。
+///
+/// 啟動時呼叫一次；其他平台 no-op。家長區由 `TopRouteObserver` 暫停。
+void installAutoFullscreen() => installAutoFullscreenImpl();
+
+/// 暫停 / 恢復 [installAutoFullscreen] 的行為。
+void setAutoFullscreenPaused(bool paused) => setAutoFullscreenPausedImpl(paused);
+
+/// 目前頁面能不能直向顯示（web）：不行時，全螢幕狀態下鎖定橫向；可以時解除鎖定。
+///
+/// 由 `TopRouteObserver` 依頁面切換；其他平台 no-op（Android 走 SystemChrome）。
+void setPortraitAllowed(bool allowed) => setPortraitAllowedImpl(allowed);
+
 /// Dispatch `flutter-fonts-ready` DOM event。
 ///
 /// 給 web/index.html 的 spinner 隱藏邏輯收訊號用；其他平台 no-op。

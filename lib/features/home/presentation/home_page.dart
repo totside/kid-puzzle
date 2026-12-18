@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter/material.dart";
 import "package:provider/provider.dart";
@@ -38,6 +39,15 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with RouteAware {
+	/// 模式卡片之間的間距
+	static const double _gap = 20;
+
+	/// 卡片區左右至少留的邊
+	static const double _sideMargin = 24;
+
+	/// 卡片區上下保留給齒輪（上）與標題（下）的總高度
+	static const double _topBottomReserve = 132;
+
 	final GlobalKey _welcomeKey = GlobalKey();
 	final GlobalKey _pwaHintKey = GlobalKey();
 	final GlobalKey _startKey = GlobalKey();
@@ -132,52 +142,60 @@ class _HomePageState extends State<HomePage> with RouteAware {
 			// Android 有新版時加小紅點（不跳對話框，首頁是小朋友在點的）
 			showBadge: context.watch<UpdateChecker>().hasUpdate,
 		);
-		// 四個模式排成 2 × 2（橫排四顆在手機上超出畫面寬度）
+		// 模式卡片：橫向手機排成一排四張（高度不夠排兩排），其餘（直向、平板以上）排成 2 × 2。
+		// 卡片大小同時受寬、高限制：上下留給齒輪與標題、左右留邊。
+		final Size screen = MediaQuery.sizeOf(context);
+		final EdgeInsets safe = MediaQuery.paddingOf(context);
+		final double availW = screen.width - safe.horizontal - 2 * _sideMargin;
+		final double availH = screen.height - safe.vertical - _topBottomReserve;
+		final bool landscapePhone =
+				screen.width > screen.height && screen.shortestSide < 600;
+		final int columns = landscapePhone ? 4 : 2;
+		final int rows = 4 ~/ columns;
+		final double cardHeight = math.min(
+			(availW - (columns - 1) * _gap) / (columns * _ModeCard.aspect),
+			(availH - (rows - 1) * _gap) / rows,
+		).clamp(90.0, 210.0);
+		Widget card(String label, String icon, String route) => _ModeCard(
+					label: label,
+					iconAsset: icon,
+					height: cardHeight,
+					onPressed: () => _openMode(route),
+				);
+		final List<Widget> cards = <Widget>[
+			card(HomeStrings.startInsetPuzzle, _ModeCard.insetIcon, AppRoutes.insetPuzzleSetup),
+			card(HomeStrings.startMultiPuzzle, _ModeCard.puzzleIcon, AppRoutes.puzzleSetup),
+			card(HomeStrings.startMemoryGame, _ModeCard.memoryIcon, AppRoutes.memoryGameSetup),
+			// 瀏覽器不支援 3D 時照樣顯示，進去後提示升級（見 CountingPage）
+			card(HomeStrings.startCounting, _ModeCard.countingIcon, AppRoutes.countingSetup),
+		];
 		final Widget modeButtons = Column(
 			mainAxisSize: MainAxisSize.min,
 			children: <Widget>[
-				Row(
-					mainAxisSize: MainAxisSize.min,
-					children: <Widget>[
-						_StartButton(
-							label: HomeStrings.startInsetPuzzle,
-							onPressed: () => _openMode(AppRoutes.insetPuzzleSetup),
-						),
-						const SizedBox(width: 24),
-						_StartButton(
-							label: HomeStrings.startMultiPuzzle,
-							onPressed: () => _openMode(AppRoutes.puzzleSetup),
-						),
-					],
-				),
-				const SizedBox(height: 20),
-				Row(
-					mainAxisSize: MainAxisSize.min,
-					children: <Widget>[
-						_StartButton(
-							label: HomeStrings.startMemoryGame,
-							onPressed: () => _openMode(AppRoutes.memoryGameSetup),
-						),
-						const SizedBox(width: 24),
-						// 瀏覽器不支援 3D 時照樣顯示，進去後提示升級（見 CountingPage）
-						_StartButton(
-							label: HomeStrings.startCounting,
-							onPressed: () => _openMode(AppRoutes.countingSetup),
-						),
-					],
-				),
+				for (int r = 0; r < rows; r++) ...<Widget>[
+					if (r > 0) const SizedBox(height: _gap),
+					Row(
+						mainAxisSize: MainAxisSize.min,
+						children: <Widget>[
+							for (int c = 0; c < columns; c++) ...<Widget>[
+								if (c > 0) const SizedBox(width: _gap),
+								cards[r * columns + c],
+							],
+						],
+					),
+				],
 			],
 		);
 		return Scaffold(
-			body: Container(
+			backgroundColor: AppColors.cream,
+			body: DecoratedBox(
+				// 背景是 1:1 的房間插圖（牆角視角），依畫面比例裁切：橫向取中間偏下的
+				// 橫條（窗戶、玩具櫃、地墊都看得到），直向取中間的直條。
 				decoration: const BoxDecoration(
-					gradient: LinearGradient(
-						begin: Alignment.topLeft,
-						end: Alignment.bottomRight,
-						colors: <Color>[
-							AppColors.primary,
-							AppColors.accent,
-						],
+					image: DecorationImage(
+						image: AssetImage("assets/images/ui/home_bg.webp"),
+						fit: BoxFit.cover,
+						alignment: Alignment(0, 0.2),
 					),
 				),
 				child: SafeArea(
@@ -205,7 +223,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
 									builder: (_) => Showcase.withWidget(
 										key: _startKey,
 										targetBorderRadius:
-												const BorderRadius.all(Radius.circular(48)),
+												const BorderRadius.all(Radius.circular(_ModeCard.radius)),
 										container: TutorialBubble(
 											text: HomeStrings.startTutorial,
 											onTap: _showcase.next,
@@ -216,22 +234,20 @@ class _HomePageState extends State<HomePage> with RouteAware {
 							),
 							// 底部標題
 							const Positioned(
-								bottom: 24,
+								bottom: 16,
 								left: 0,
 								right: 0,
 								child: Center(
 									child: Text(
 										HomeStrings.appTitle,
 										style: TextStyle(
-											fontSize: 24,
-											color: Colors.white,
+											fontSize: 22,
+											color: AppColors.ink,
 											fontWeight: FontWeight.bold,
+											// 底下是淺色地墊，加一圈米白光暈確保看得清楚
 											shadows: <Shadow>[
-												Shadow(
-													offset: Offset(1, 1),
-													blurRadius: 3,
-													color: Colors.black38,
-												),
+												Shadow(blurRadius: 6, color: AppColors.cream),
+												Shadow(blurRadius: 12, color: AppColors.cream),
 											],
 										),
 									),
@@ -282,32 +298,67 @@ class _HomePageState extends State<HomePage> with RouteAware {
 	}
 }
 
-class _StartButton extends StatelessWidget {
-	const _StartButton({required this.label, required this.onPressed});
+/// 首頁的遊戲模式卡片：上方圖示、下方名稱。
+///
+/// 點擊用 ElevatedButton 的 onPressed（瀏覽器 click 事件），因為進入模式時要
+/// 請求全螢幕，pointerdown 不算 user gesture。
+class _ModeCard extends StatelessWidget {
+	const _ModeCard({
+		required this.label,
+		required this.iconAsset,
+		required this.height,
+		required this.onPressed,
+	});
+
+	static const String insetIcon = "assets/images/ui/mode_inset.png";
+	static const String puzzleIcon = "assets/images/ui/mode_puzzle.png";
+	static const String memoryIcon = "assets/images/ui/mode_memory.png";
+	static const String countingIcon = "assets/images/ui/mode_counting.png";
+
+	/// 卡片的寬高比（寬 / 高）
+	static const double aspect = 1.3;
+
+	/// 卡片圓角（教學高亮整排卡片時也用這個）
+	static const double radius = 24;
 
 	final String label;
+	final String iconAsset;
+	final double height;
 	final VoidCallback onPressed;
 
 	@override
 	Widget build(BuildContext context) {
-		return ElevatedButton(
-			onPressed: ClickSound.wrap(context, onPressed),
-			style: ElevatedButton.styleFrom(
-				backgroundColor: Colors.white,
-				foregroundColor: AppColors.primary,
-				padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-				// 2 × 2 排列時每顆一樣寬，上下才對齊
-				minimumSize: const Size(240, 0),
-				shape: RoundedRectangleBorder(
-					borderRadius: BorderRadius.circular(48),
+		final double iconSize = height * 0.62;
+		return SizedBox(
+			width: height * aspect,
+			height: height,
+			child: ElevatedButton(
+				onPressed: ClickSound.wrap(context, onPressed),
+				style: ElevatedButton.styleFrom(
+					backgroundColor: Colors.white.withValues(alpha: 0.92),
+					foregroundColor: AppColors.ink,
+					overlayColor: AppColors.accent,
+					padding: EdgeInsets.symmetric(vertical: height * 0.06),
+					shape: RoundedRectangleBorder(
+						borderRadius: BorderRadius.circular(radius),
+						side: BorderSide(color: AppColors.ink.withValues(alpha: 0.12), width: 1.5),
+					),
+					elevation: 4,
+					shadowColor: AppColors.ink.withValues(alpha: 0.4),
 				),
-				elevation: 8,
-			),
-			child: Text(
-				label,
-				style: const TextStyle(
-					fontSize: 28,
-					fontWeight: FontWeight.bold,
+				child: Column(
+					mainAxisAlignment: MainAxisAlignment.center,
+					children: <Widget>[
+						Image.asset(iconAsset, width: iconSize, height: iconSize),
+						SizedBox(height: height * 0.03),
+						Text(
+							label,
+							style: TextStyle(
+								fontSize: (height * 0.14).clamp(16.0, 26.0),
+								fontWeight: FontWeight.bold,
+							),
+						),
+					],
 				),
 			),
 		);

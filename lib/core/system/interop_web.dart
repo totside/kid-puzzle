@@ -27,14 +27,66 @@ Future<void> requestFullscreenLandscapeImpl() async {
 		return;
 	}
 
-	try {
-		// 2. 鎖定橫向 — 必須在全螢幕狀態下才會成功
-		final JSPromise<JSAny?> lockPromise =
-				web.window.screen.orientation.lock("landscape");
-		await lockPromise.toDart;
-	} catch (_) {
-		// 鎖定失敗就算了；瀏覽器已經是全螢幕，使用者手動轉即可
+	// 2. 鎖定橫向 — 必須在全螢幕狀態下才會成功。開放直向的頁面不鎖
+	//    （首頁的模式按鈕在換頁前呼叫，換到橫向頁面時由 setPortraitAllowed 鎖上）。
+	if (!_portraitAllowed) await _lockLandscape();
+}
+
+/// 目前頁面能不能直向顯示（見 [setPortraitAllowedImpl]）。
+bool _portraitAllowed = false;
+
+void setPortraitAllowedImpl(bool allowed) {
+	_portraitAllowed = allowed;
+	if (allowed) {
+		try {
+			web.window.screen.orientation.unlock();
+		} catch (_) {}
+	} else if (web.document.fullscreenElement != null) {
+		_lockLandscape();
 	}
+}
+
+Future<void> _lockLandscape() async {
+	try {
+		await web.window.screen.orientation.lock("landscape").toDart;
+	} catch (_) {
+		// 鎖定失敗就算了（不支援、非全螢幕）；使用者手動轉即可
+	}
+}
+
+// ===== 觸碰時恢復全螢幕 =====
+
+/// 家長區暫停自動恢復全螢幕（見 [setAutoFullscreenPausedImpl]）。
+bool _autoFullscreenPaused = false;
+
+/// 手機瀏覽器（非 PWA）離開全螢幕後（系統返回鍵、下拉狀態列、切換 App 等），
+/// 下一次觸碰畫面任何地方就重新請求全螢幕。
+///
+/// - 掛在 window 的 capture 階段 `pointerup`：觸控的 pointerup 算 user activation，
+///   pointerdown 不算（見 HTML 規格的 activation-triggering input event）。
+/// - 只處理觸控與觸控筆，滑鼠不管。
+/// - PWA（display-mode fullscreen 等）本來就沒有網址列，不需要。
+/// - iPhone 的 Safari 不支援元素全螢幕（`fullscreenEnabled` 為 false），直接略過。
+void installAutoFullscreenImpl() {
+	if (!_isMobileBrowser() || _isStandalone()) return;
+	if (!web.document.fullscreenEnabled) return;
+	web.window.addEventListener(
+		"pointerup",
+		((web.PointerEvent e) {
+			if (_autoFullscreenPaused) return;
+			if (e.pointerType == "mouse") return;
+			if (web.document.fullscreenElement != null) return;
+			requestFullscreenLandscapeImpl();
+		}).toJS,
+		web.AddEventListenerOptions(capture: true),
+	);
+}
+
+/// 家長區要暫停：requestFullscreen 會用掉這次觸碰的 user activation，
+/// 之後的選檔（file picker）、外連（window.open）就會被瀏覽器擋下；
+/// 而選檔本身又會讓瀏覽器離開全螢幕，下一次點「匯入」一定會撞上。
+void setAutoFullscreenPausedImpl(bool paused) {
+	_autoFullscreenPaused = paused;
 }
 
 /// 粗略偵測「手機瀏覽器」：

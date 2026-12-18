@@ -38,6 +38,8 @@ Future<void> main() async {
 
 	// Web：禁止 Flutter 換頁堆 history。iOS Safari / PWA 邊緣手勢就無事可做。
 	installNoHistoryUrlStrategy();
+	// Web 手機瀏覽器：離開全螢幕後，觸碰畫面就重新進入（家長區除外）。
+	installAutoFullscreen();
 
 	// 鎖定為橫向：4:3 圖在橫向體驗較好，幼兒平板/手機橫拿也是常見姿勢
 	await SystemChrome.setPreferredOrientations(<DeviceOrientation>[

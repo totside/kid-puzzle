@@ -25,4 +25,21 @@ class AppColors {
 
 	/// 過關慶祝背景遮罩
 	static const Color celebrationMask = Color(0x80000000);
+
+	// 2026-12 美術改版（溫馨親子空間）----
+
+	/// 暖米白：首頁背景圖的牆面色、網頁版載入畫面底色
+	static const Color cream = Color(0xFFF7F1E6);
+
+	/// 深棕：淺色背景上的文字與圖示
+	static const Color ink = Color(0xFF5A4030);
+
+	/// 蜂蜜橘：網頁版載入進度條、家長區的開關與強調色
+	static const Color honey = Color(0xFFF0A24A);
+
+	/// 深蜂蜜：放白字的按鈕底色、米白底上的強調文字（蜂蜜橘對比不夠）
+	static const Color honeyDeep = Color(0xFFC07025);
+
+	/// 紙白：米白背景上的卡片
+	static const Color paper = Color(0xFFFFFCF7);
 }

@@ -4,7 +4,6 @@ import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
 import "../../../core/analytics/analytics_service.dart";
-import "../../../core/constants/app_colors.dart";
 import "../../../core/constants/ui_strings.dart";
 import "../../../core/routing/app_router.dart";
 import "../../../core/sprites/sprite_manifest.dart";
@@ -12,6 +11,7 @@ import "../../../core/sprites/sprite_registry.dart";
 import "../../../core/sprites/sprite_selection.dart";
 import "../../../core/storage/settings_repository.dart";
 import "../../../shared/widgets/click_sound.dart";
+import "widgets/parent_theme.dart";
 
 /// 素材管理頁：列出全部 sprite 分類，可勾選決定遊戲中要用哪些。
 ///
@@ -132,24 +132,26 @@ class _SpritesPageState extends State<SpritesPage> {
 		return Scaffold(
 			appBar: AppBar(
 				title: const Text(ParentStrings.sprites),
-				backgroundColor: AppColors.primary,
-				foregroundColor: Colors.white,
 			),
 			body: Center(
 				child: ConstrainedBox(
-					constraints: const BoxConstraints(maxWidth: 480),
+					constraints: const BoxConstraints(maxWidth: 520),
 					child: ListView(
-						padding: const EdgeInsets.symmetric(vertical: 8),
+						padding: const EdgeInsets.only(bottom: 24),
 						children: <Widget>[
 							if (_selected.isEmpty)
 								Padding(
-									padding: const EdgeInsets.all(16),
+									padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
 									child: Text(
 										ParentStrings.spritesNoneSelected,
-										style: TextStyle(color: Colors.orange.shade900),
+										style: TextStyle(color: ParentTint.rose.foreground, fontWeight: FontWeight.w600),
 									),
 								),
-							for (final SpriteCategory c in categories) ..._buildCategory(c),
+							ParentSection(
+								children: <Widget>[
+									for (final SpriteCategory c in categories) _buildCategory(c),
+								],
+							),
 						],
 					),
 				),
@@ -157,11 +159,11 @@ class _SpritesPageState extends State<SpritesPage> {
 		);
 	}
 
-	List<Widget> _buildCategory(SpriteCategory c) {
+	Widget _buildCategory(SpriteCategory c) {
 		final bool on = _isCategoryOn(c);
 		final List<SpriteSubcategory> subs =
 				c.subcategories ?? const <SpriteSubcategory>[];
-		return <Widget>[
+		return Column(children: <Widget>[
 			CheckboxListTile(
 				value: on,
 				onChanged: (bool? v) => _toggleCategory(c, v ?? false),
@@ -195,7 +197,6 @@ class _SpritesPageState extends State<SpritesPage> {
 							controlAffinity: ListTileControlAffinity.leading,
 						),
 					),
-			const Divider(height: 1),
-		];
+		]);
 	}
 }

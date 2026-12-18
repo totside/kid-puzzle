@@ -1,5 +1,6 @@
 import "package:flutter/material.dart";
 
+import "../../../../core/constants/app_colors.dart";
 import "../../../../core/constants/app_dimens.dart";
 import "../../../../shared/widgets/click_sound.dart";
 import "../../../../shared/widgets/long_press_progress_button.dart";
@@ -23,13 +24,15 @@ class GearButton extends StatelessWidget {
 
 	@override
 	Widget build(BuildContext context) {
-		const Widget icon = Icon(
+		// 首頁背景是淺色的房間插圖，齒輪與進度環用深棕色
+		final Widget icon = Icon(
 			Icons.settings,
-			color: Colors.white,
+			color: AppColors.ink.withValues(alpha: 0.75),
 			size: 32,
 		);
 		return LongPressProgressButton(
 			seconds: bigKidMode ? 0 : AppDimens.gearLongPressSeconds,
+			progressColor: AppColors.ink.withValues(alpha: 0.8),
 			onComplete: ClickSound.wrap(context, onLongPressComplete)!,
 			child: showBadge
 					? Stack(

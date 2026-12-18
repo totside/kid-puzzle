@@ -15,11 +15,12 @@ import "../../../shared/widgets/font_ready_signal.dart";
 import "../../../shared/widgets/tutorial_bubble.dart";
 import "../../../shared/widgets/tutorial_showcase.dart";
 import "../../shared/screen_lock_option.dart";
+import "../domain/counting_round.dart";
 import "../domain/counting_species.dart";
 import "counting_page.dart";
 import "counting_voice_loader.dart";
 
-/// 練習數數設定頁：要數的動物 / 其他動物的隻數範圍、已數過提示、鎖定畫面。
+/// 練習數數設定頁：要數的動物 / 其他動物的隻數範圍、已數過提示、作答方式、鎖定畫面。
 class CountingSetupPage extends StatefulWidget {
 	const CountingSetupPage({super.key});
 
@@ -36,6 +37,7 @@ class _CountingSetupPageState extends State<CountingSetupPage> {
 	RangeValues _target = const RangeValues(1, 7);
 	RangeValues _others = const RangeValues(0, 3);
 	bool _glow = true;
+	bool _chooseNumber = false;
 	bool _screenLock = false;
 	bool _loadedFromRepo = false;
 
@@ -46,11 +48,13 @@ class _CountingSetupPageState extends State<CountingSetupPage> {
 	final GlobalKey _tutorialTargetKey = GlobalKey();
 	final GlobalKey _tutorialOthersKey = GlobalKey();
 	final GlobalKey _tutorialGlowKey = GlobalKey();
+	final GlobalKey _tutorialAnswerModeKey = GlobalKey();
 	final GlobalKey _tutorialScreenLockKey = GlobalKey();
 	late final ShowcaseView _showcase;
 
 	/// 設定頁教學「當前版本」。更新教學內容時 bump 此值，舊使用者會重看一次。
-	static const int _tutorialVersion = 1;
+	/// v2：作答方式從家長頁移到這裡。
+	static const int _tutorialVersion = 2;
 	static const String _tutorialScreen = "countingSetup";
 
 	@override
@@ -86,6 +90,7 @@ class _CountingSetupPageState extends State<CountingSetupPage> {
 			_tutorialTargetKey,
 			_tutorialOthersKey,
 			_tutorialGlowKey,
+			_tutorialAnswerModeKey,
 			if (showScreenLockOption) _tutorialScreenLockKey,
 		]);
 		unawaited(AnalyticsService.instance.logTutorialBegin(_tutorialScreen));
@@ -114,6 +119,7 @@ class _CountingSetupPageState extends State<CountingSetupPage> {
 			_target = _clampRange(repo.countingTargetMin, repo.countingTargetMax, _targetMin, _targetMax);
 			_others = _clampRange(repo.countingOthersMin, repo.countingOthersMax, _othersMin, _othersMax);
 			_glow = repo.countingGlow;
+			_chooseNumber = repo.countingAnswerMode == CountingAnswerMode.chooseNumber;
 			_screenLock = repo.screenLockEnabled;
 		} catch (_) {}
 	}
@@ -134,7 +140,6 @@ class _CountingSetupPageState extends State<CountingSetupPage> {
 	}
 
 	void _start() {
-		final SettingsRepository repo = context.read<SettingsRepository>();
 		Navigator.of(context).pushReplacementNamed(
 			AppRoutes.counting,
 			arguments: CountingArguments(
@@ -142,7 +147,7 @@ class _CountingSetupPageState extends State<CountingSetupPage> {
 				targetMax: _target.end.round(),
 				othersMin: _others.start.round(),
 				othersMax: _others.end.round(),
-				answerMode: repo.countingAnswerMode,
+				answerMode: _chooseNumber ? CountingAnswerMode.chooseNumber : CountingAnswerMode.autoComplete,
 				glow: _glow,
 				screenLockEnabled: _screenLock,
 				firstTarget: _firstTarget,
@@ -239,6 +244,20 @@ class _CountingSetupPageState extends State<CountingSetupPage> {
 																				onChanged: (bool v) {
 																					setState(() => _glow = v);
 																					context.read<SettingsRepository>().setCountingGlow(v);
+																				},
+																			),
+																		),
+																		_tutorialWrap(
+																			key: _tutorialAnswerModeKey,
+																			text: CountingStrings.answerModeTutorial,
+																			child: OptionCheckRow(
+																				label: CountingStrings.answerModeChoose,
+																				value: _chooseNumber,
+																				onChanged: (bool v) {
+																					setState(() => _chooseNumber = v);
+																					context.read<SettingsRepository>().setCountingAnswerMode(
+																								v ? CountingAnswerMode.chooseNumber : CountingAnswerMode.autoComplete,
+																							);
 																				},
 																			),
 																		),

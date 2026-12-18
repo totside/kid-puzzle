@@ -2,12 +2,12 @@ import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
 import "../../../core/audio/audio_service.dart";
-import "../../../core/constants/app_colors.dart";
 import "../../../core/constants/ui_strings.dart";
 import "../../../core/routing/app_router.dart";
 import "../../../core/storage/gallery_repository.dart";
 import "../../../shared/models/gallery_set.dart";
 import "../../../shared/widgets/click_sound.dart";
+import "widgets/parent_theme.dart";
 
 /// 圖庫列表頁：列出所有「圖庫套」（內建 + 自訂），每套前面有 checkbox。
 ///
@@ -22,25 +22,24 @@ class GalleryPage extends StatelessWidget {
 		return Scaffold(
 			appBar: AppBar(
 				title: const Text(GalleryStrings.title),
-				backgroundColor: AppColors.primary,
-				foregroundColor: Colors.white,
 			),
 			body: Center(
 				// 與 ParentHomePage 一致：限制內容寬度避免橫向過寬、視覺配對失焦。
 				child: ConstrainedBox(
-					constraints: const BoxConstraints(maxWidth: 480),
+					constraints: const BoxConstraints(maxWidth: 520),
 					child: Consumer<GalleryRepository>(
 						builder: (BuildContext context, GalleryRepository repo, _) {
 							final List<GallerySet> sets = repo.sets;
-							return ListView.separated(
-								padding: const EdgeInsets.symmetric(vertical: 8),
-								itemCount: sets.length,
-								separatorBuilder: (BuildContext _, int _) =>
-									const Divider(height: 1),
-								itemBuilder: (BuildContext ctx, int i) {
-									final GallerySet s = sets[i];
-									return _GallerySetTile(set: s);
-								},
+							// 底部留空間給「新增圖庫」按鈕
+							return ListView(
+								padding: const EdgeInsets.only(bottom: 96),
+								children: <Widget>[
+									ParentSection(
+										children: <Widget>[
+											for (final GallerySet s in sets) _GallerySetTile(set: s),
+										],
+									),
+								],
 							);
 						},
 					),
@@ -50,8 +49,6 @@ class GalleryPage extends StatelessWidget {
 				onPressed: ClickSound.wrap(context, () => _onCreate(context)),
 				icon: const Icon(Icons.add),
 				label: const Text(GalleryStrings.addGallery),
-				backgroundColor: AppColors.accent,
-				foregroundColor: Colors.white,
 			),
 		);
 	}
@@ -167,15 +164,13 @@ class _GallerySetTile extends StatelessWidget {
 			),
 			title: Text(
 				set.name,
-				style: const TextStyle(fontWeight: FontWeight.w600),
 			),
 			subtitle: Text(
 				"${set.builtin ? GalleryStrings.builtin : GalleryStrings.custom}"
 				"${GalleryStrings.separator}$n ${GalleryStrings.imagesUnit}",
-				style: const TextStyle(fontSize: 12, color: Colors.black54),
 			),
 			trailing: set.builtin
-					? const Icon(Icons.chevron_right, color: Colors.black38)
+					? const Icon(Icons.chevron_right)
 					: PopupMenuButton<String>(
 							icon: const Icon(Icons.more_vert),
 							tooltip: GalleryStrings.menu,

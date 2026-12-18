@@ -14,6 +14,7 @@ import "../../features/parent/presentation/image_crop_page.dart";
 import "../../features/parent/presentation/parent_home_page.dart";
 import "../../features/parent/presentation/sprites_detail_page.dart";
 import "../../features/parent/presentation/sprites_page.dart";
+import "../../features/parent/presentation/widgets/parent_theme.dart";
 import "../../features/puzzle/presentation/puzzle_page.dart";
 import "../../features/puzzle/presentation/puzzle_setup_page.dart";
 
@@ -48,12 +49,12 @@ class AppRouter {
 		AppRoutes.home: (BuildContext context) => const HomePage(),
 		AppRoutes.puzzleSetup: (BuildContext context) => const PuzzleSetupPage(),
 		AppRoutes.puzzle: (BuildContext context) => const PuzzlePage(),
-		AppRoutes.parentHome: (BuildContext context) => const ParentHomePage(),
-		AppRoutes.parentGallery: (BuildContext context) => const GalleryPage(),
+		AppRoutes.parentHome: (BuildContext context) => const ParentTheme(child: ParentHomePage()),
+		AppRoutes.parentGallery: (BuildContext context) => const ParentTheme(child: GalleryPage()),
 		AppRoutes.parentGalleryDetail: (BuildContext context) =>
-				const GalleryDetailPage(),
-		AppRoutes.parentImageCrop: (BuildContext context) => const ImageCropPage(),
-		AppRoutes.parentBackup: (BuildContext context) => const BackupPage(),
+				const ParentTheme(child: GalleryDetailPage()),
+		AppRoutes.parentImageCrop: (BuildContext context) => const ParentTheme(child: ImageCropPage()),
+		AppRoutes.parentBackup: (BuildContext context) => const ParentTheme(child: BackupPage()),
 		AppRoutes.insetPuzzleSetup: (BuildContext context) =>
 				const InsetPuzzleSetupPage(),
 		AppRoutes.insetPuzzle: (BuildContext context) => const InsetPuzzlePage(),
@@ -62,9 +63,9 @@ class AppRouter {
 		AppRoutes.memoryGame: (BuildContext context) => const MemoryGamePage(),
 		AppRoutes.countingSetup: (BuildContext context) => const CountingSetupPage(),
 		AppRoutes.counting: (BuildContext context) => const CountingPage(),
-		AppRoutes.parentSprites: (BuildContext context) => const SpritesPage(),
+		AppRoutes.parentSprites: (BuildContext context) => const ParentTheme(child: SpritesPage()),
 		AppRoutes.parentSpritesDetail: (BuildContext context) =>
-				const SpritesDetailPage(),
+				const ParentTheme(child: SpritesDetailPage()),
 	};
 
 	/// 未知路由 fallback

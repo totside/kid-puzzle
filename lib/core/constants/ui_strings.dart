@@ -131,10 +131,7 @@ class CountingStrings {
 	static const String glowLabel = "已數過提示";
 	static const String screenLockLabel = "鎖定畫面";
 	static const String startButton = "開始";
-
-	// 家長頁
-	static const String answerModeChoose = "練習數數：點完再選數字";
-	static const String answerModeSubtitle = "關閉時，點完所有要數的動物就自動過關";
+	static const String answerModeChoose = "點完再選數字";
 
 	static const String unsupportedTitle = "這個遊戲需要較新的系統";
 	static const String unsupportedBody = "iPhone / iPad 請更新到 iOS 17 以上；其他裝置請改用最新版的 Chrome 或 Safari。";
@@ -148,6 +145,8 @@ class CountingStrings {
 			"越多越考驗眼力喔～";
 	static const String glowTutorial = "開啟後，數過的動物身上會發出金光，"
 			"比較不會重複數或漏數，適合剛開始練習的幼兒～";
+	static const String answerModeTutorial = "開啟後，點完要數的動物還要從幾個數字裡選出答案；"
+			"關閉時點完就自動過關～";
 	static const String screenLockTutorial = SetupStrings.screenLockTutorial;
 	static const String gameTutorialAuto = "點一下題目說的動物，就會一隻一隻數出 1、2、3…"
 			"把牠們全部找出來就過關囉！"
@@ -373,7 +372,7 @@ String _buildPreheatCharSet() {
 		CountingStrings.screenLockLabel,
 		CountingStrings.startButton,
 		CountingStrings.answerModeChoose,
-		CountingStrings.answerModeSubtitle,
+		CountingStrings.answerModeTutorial,
 		CountingStrings.unsupportedTitle,
 		CountingStrings.unsupportedBody,
 		CountingStrings.unsupportedBodyApp,

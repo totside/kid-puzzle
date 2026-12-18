@@ -14,7 +14,7 @@ import "../../../core/storage/settings_repository.dart";
 import "../../../core/system/interop.dart";
 import "../../../core/update/update_checker.dart";
 import "../../../shared/widgets/click_sound.dart";
-import "../../counting/domain/counting_round.dart";
+import "widgets/parent_theme.dart";
 
 /// 家長區首頁：音效 / 語音 開關，以及圖庫入口（M8 之後）。
 ///
@@ -30,7 +30,6 @@ class _ParentHomePageState extends State<ParentHomePage> {
 	bool _audioEnabled = true;
 	bool _voiceEnabled = true;
 	bool _bigKidMode = false;
-	CountingAnswerMode _countingAnswerMode = CountingAnswerMode.autoComplete;
 	bool _loaded = false;
 
 	@override
@@ -43,7 +42,6 @@ class _ParentHomePageState extends State<ParentHomePage> {
 			_audioEnabled = repo.audioEnabled;
 			_voiceEnabled = repo.voiceEnabled;
 			_bigKidMode = repo.bigKidMode;
-			_countingAnswerMode = repo.countingAnswerMode;
 		});
 	}
 
@@ -52,122 +50,119 @@ class _ParentHomePageState extends State<ParentHomePage> {
 		return Scaffold(
 			appBar: AppBar(
 				title: const Text(ParentStrings.homeTitle),
-				backgroundColor: AppColors.primary,
-				foregroundColor: Colors.white,
 			),
 			body: Center(
 				// 限制內容寬度避免在桌機 / 平板橫向過寬、視覺配對失焦。
 				child: ConstrainedBox(
-					constraints: const BoxConstraints(maxWidth: 480),
+					constraints: const BoxConstraints(maxWidth: 520),
 					child: ListView(
-						padding: const EdgeInsets.symmetric(vertical: 8),
+						padding: const EdgeInsets.only(bottom: 24),
 						children: <Widget>[
 							// Android 有新版時，最上方顯示更新提示卡
 							const _UpdateCard(),
-							_SectionTitle(text: ParentStrings.sectionContent),
-							ListTile(
-								leading: const Icon(Icons.category_outlined),
-								title: const Text(ParentStrings.sprites),
-								subtitle: const Text(ParentStrings.spritesSubtitle),
-								trailing: const Icon(Icons.chevron_right),
-								onTap: ClickSound.wrap(
-									context,
-									() => Navigator.of(context).pushNamed(AppRoutes.parentSprites),
-								),
+							ParentSection(
+								title: ParentStrings.sectionContent,
+								children: <Widget>[
+									ListTile(
+										leading: const ParentIcon(Icons.category_outlined, tint: ParentTint.grass),
+										title: const Text(ParentStrings.sprites),
+										subtitle: const Text(ParentStrings.spritesSubtitle),
+										trailing: const Icon(Icons.chevron_right),
+										onTap: ClickSound.wrap(
+											context,
+											() => Navigator.of(context).pushNamed(AppRoutes.parentSprites),
+										),
+									),
+									ListTile(
+										leading: const ParentIcon(Icons.collections, tint: ParentTint.sky),
+										title: const Text(ParentStrings.gallery),
+										subtitle: const Text(ParentStrings.gallerySubtitle),
+										trailing: const Icon(Icons.chevron_right),
+										onTap: ClickSound.wrap(
+											context,
+											() => Navigator.of(context).pushNamed(AppRoutes.parentGallery),
+										),
+									),
+									SwitchListTile(
+										secondary: const ParentIcon(Icons.escalator_warning, tint: ParentTint.lavender),
+										title: const Text(ParentStrings.bigKidMode),
+										subtitle: const Text(ParentStrings.bigKidModeSubtitle),
+										value: _bigKidMode,
+										onChanged: (bool v) {
+											setState(() => _bigKidMode = v);
+											context.read<SettingsRepository>().setBigKidMode(v);
+											unawaited(AnalyticsService.instance
+													.setUserProperty("big_kid_mode", AnalyticsService.flag(v)));
+											AnalyticsService.instance
+													.logBigKidModeToggled(enabled: v);
+										},
+									),
+								],
 							),
-							ListTile(
-								leading: const Icon(Icons.collections),
-								title: const Text(ParentStrings.gallery),
-								subtitle: const Text(ParentStrings.gallerySubtitle),
-								trailing: const Icon(Icons.chevron_right),
-								onTap: ClickSound.wrap(
-									context,
-									() => Navigator.of(context).pushNamed(AppRoutes.parentGallery),
-								),
+							ParentSection(
+								title: ParentStrings.sectionSystem,
+								children: <Widget>[
+									SwitchListTile(
+										secondary: const ParentIcon(Icons.volume_up, tint: ParentTint.honey),
+										title: const Text(ParentStrings.audio),
+										subtitle: const Text(ParentStrings.audioSubtitle),
+										value: _audioEnabled,
+										onChanged: (bool v) {
+											setState(() => _audioEnabled = v);
+											context.read<AudioService>().enabled = v;
+											context.read<SettingsRepository>().setAudioEnabled(v);
+											unawaited(AnalyticsService.instance
+													.setUserProperty("audio_enabled", AnalyticsService.flag(v)));
+										},
+									),
+									SwitchListTile(
+										secondary: const ParentIcon(Icons.record_voice_over, tint: ParentTint.rose),
+										title: const Text(ParentStrings.voice),
+										subtitle: const Text(ParentStrings.voiceSubtitle),
+										value: _voiceEnabled,
+										onChanged: (bool v) {
+											setState(() => _voiceEnabled = v);
+											context.read<VoiceService>().enabled = v;
+											context.read<SpriteRegistry>().voiceEnabled = v;
+											context.read<SettingsRepository>().setVoiceEnabled(v);
+											unawaited(AnalyticsService.instance
+													.setUserProperty("voice_enabled", AnalyticsService.flag(v)));
+										},
+									),
+									ListTile(
+										leading: const ParentIcon(Icons.save_alt, tint: ParentTint.sky),
+										title: const Text(ParentStrings.backup),
+										subtitle: const Text(ParentStrings.backupSubtitle),
+										trailing: const Icon(Icons.chevron_right),
+										onTap: ClickSound.wrap(
+											context,
+											() => Navigator.of(context).pushNamed(AppRoutes.parentBackup),
+										),
+									),
+									ListTile(
+										leading: const ParentIcon(Icons.school_outlined, tint: ParentTint.grass),
+										title: const Text(ParentStrings.resetTutorial),
+										subtitle: const Text(ParentStrings.resetTutorialSubtitle),
+										onTap: ClickSound.wrap(context, _resetTutorials),
+									),
+								],
 							),
-							SwitchListTile(
-								secondary: const Icon(Icons.escalator_warning),
-								title: const Text(ParentStrings.bigKidMode),
-								subtitle: const Text(ParentStrings.bigKidModeSubtitle),
-								value: _bigKidMode,
-								onChanged: (bool v) {
-									setState(() => _bigKidMode = v);
-									context.read<SettingsRepository>().setBigKidMode(v);
-									unawaited(AnalyticsService.instance
-											.setUserProperty("big_kid_mode", AnalyticsService.flag(v)));
-									AnalyticsService.instance
-											.logBigKidModeToggled(enabled: v);
-								},
-							),
-							// 練習數數：點完全部自動過關，或點完再從幾個數字裡選答案
-							SwitchListTile(
-								secondary: const Icon(Icons.pin_outlined),
-								title: const Text(CountingStrings.answerModeChoose),
-								subtitle: const Text(CountingStrings.answerModeSubtitle),
-								value: _countingAnswerMode == CountingAnswerMode.chooseNumber,
-								onChanged: (bool v) {
-									final CountingAnswerMode m = v ? CountingAnswerMode.chooseNumber : CountingAnswerMode.autoComplete;
-									setState(() => _countingAnswerMode = m);
-									context.read<SettingsRepository>().setCountingAnswerMode(m);
-								},
-							),
-							const Divider(),
-							_SectionTitle(text: ParentStrings.sectionSystem),
-							SwitchListTile(
-								secondary: const Icon(Icons.volume_up),
-								title: const Text(ParentStrings.audio),
-								subtitle: const Text(ParentStrings.audioSubtitle),
-								value: _audioEnabled,
-								onChanged: (bool v) {
-									setState(() => _audioEnabled = v);
-									context.read<AudioService>().enabled = v;
-									context.read<SettingsRepository>().setAudioEnabled(v);
-									unawaited(AnalyticsService.instance
-											.setUserProperty("audio_enabled", AnalyticsService.flag(v)));
-								},
-							),
-							SwitchListTile(
-								secondary: const Icon(Icons.record_voice_over),
-								title: const Text(ParentStrings.voice),
-								subtitle: const Text(ParentStrings.voiceSubtitle),
-								value: _voiceEnabled,
-								onChanged: (bool v) {
-									setState(() => _voiceEnabled = v);
-									context.read<VoiceService>().enabled = v;
-									context.read<SpriteRegistry>().voiceEnabled = v;
-									context.read<SettingsRepository>().setVoiceEnabled(v);
-									unawaited(AnalyticsService.instance
-											.setUserProperty("voice_enabled", AnalyticsService.flag(v)));
-								},
-							),
-							ListTile(
-								leading: const Icon(Icons.save_alt),
-								title: const Text(ParentStrings.backup),
-								subtitle: const Text(ParentStrings.backupSubtitle),
-								trailing: const Icon(Icons.chevron_right),
-								onTap: ClickSound.wrap(
-									context,
-									() => Navigator.of(context).pushNamed(AppRoutes.parentBackup),
-								),
-							),
-							ListTile(
-								leading: const Icon(Icons.school_outlined),
-								title: const Text(ParentStrings.resetTutorial),
-								subtitle: const Text(ParentStrings.resetTutorialSubtitle),
-								onTap: ClickSound.wrap(context, _resetTutorials),
-							),
-							ListTile(
-								leading: const Icon(Icons.coffee),
-								title: const Text(ParentStrings.tipJar),
-								subtitle: const Text(ParentStrings.tipJarSubtitle),
-								trailing: const Icon(Icons.open_in_new),
-								onTap: ClickSound.wrap(
-									context,
-									() {
-										AnalyticsService.instance.logTipJarOpened();
-										openExternalUrl(ParentStrings.tipJarUrl);
-									},
-								),
+							ParentSection(
+								children: <Widget>[
+									ListTile(
+										leading: const ParentIcon(Icons.coffee, tint: ParentTint.honey),
+										title: const Text(ParentStrings.tipJar),
+										subtitle: const Text(ParentStrings.tipJarSubtitle),
+										trailing: const Icon(Icons.open_in_new),
+										onTap: ClickSound.wrap(
+											context,
+											() {
+												AnalyticsService.instance.logTipJarOpened();
+												openExternalUrl(ParentStrings.tipJarUrl);
+											},
+										),
+									),
+								],
 							),
 						],
 					),
@@ -230,10 +225,10 @@ class _UpdateCard extends StatelessWidget {
 		if (latest == null || current == null) return const SizedBox.shrink();
 		return Card(
 			margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-			color: AppColors.primary.withValues(alpha: 0.08),
+			color: ParentTint.honey.background,
 			shape: RoundedRectangleBorder(
-				borderRadius: BorderRadius.circular(12),
-				side: const BorderSide(color: AppColors.primary),
+				borderRadius: BorderRadius.circular(20),
+				side: BorderSide(color: AppColors.honey.withValues(alpha: 0.6)),
 			),
 			child: Padding(
 				padding: const EdgeInsets.all(16),
@@ -242,7 +237,7 @@ class _UpdateCard extends StatelessWidget {
 					children: <Widget>[
 						Row(
 							children: <Widget>[
-								const Icon(Icons.system_update, color: AppColors.primary),
+								const ParentIcon(Icons.system_update),
 								const SizedBox(width: 12),
 								Expanded(
 									child: Text(
@@ -261,10 +256,6 @@ class _UpdateCard extends StatelessWidget {
 						Align(
 							alignment: Alignment.centerRight,
 							child: FilledButton.icon(
-								style: FilledButton.styleFrom(
-									backgroundColor: AppColors.primary,
-									foregroundColor: Colors.white,
-								),
 								icon: const Icon(Icons.download),
 								label: const Text(ParentStrings.updateDownload),
 								onPressed: ClickSound.wrap(context, () async {
@@ -288,27 +279,6 @@ class _UpdateCard extends StatelessWidget {
 							),
 						),
 					],
-				),
-			),
-		);
-	}
-}
-
-class _SectionTitle extends StatelessWidget {
-	const _SectionTitle({required this.text});
-
-	final String text;
-
-	@override
-	Widget build(BuildContext context) {
-		return Padding(
-			padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-			child: Text(
-				text,
-				style: const TextStyle(
-					fontSize: 14,
-					fontWeight: FontWeight.bold,
-					color: AppColors.primary,
 				),
 			),
 		);

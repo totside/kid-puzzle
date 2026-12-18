@@ -9,30 +9,34 @@ export interface PrecacheEntry {
 export const PRECACHE_MANIFEST: PrecacheEntry[] = [
 	{
 		"url": "favicon.png",
-		"revision": "362fabc3efb9678c46c1c5efc4c67fb3dcdcdfc000c8e7f0171aa0bd05e97fdd"
+		"revision": "a931f4fd0fd36b13c45d9d6f3dedc5bdf72d0a986d085fbd453d1fa1e62bdfbd"
 	},
 	{
 		"url": "icons/Icon-192.png",
-		"revision": "39c8684354d965bbb6344b1367f114cc7ef8db81bb43c2560bd950f93f4c4507"
+		"revision": "542d253b6ed89e12eaf211458eb17456983472d44b25bdbe43e4742db3ec8c42"
 	},
 	{
 		"url": "icons/Icon-512.png",
-		"revision": "f8d659c4ad2354019e2b64d1cf14c6744930fee84f20bb5969af45bcd989d6e8"
+		"revision": "1570f0c03edeb5d49df6ff74d0eeb1f41313fb64c0c6170d091893ebb706d13d"
 	},
 	{
 		"url": "icons/Icon-maskable-192.png",
-		"revision": "39c8684354d965bbb6344b1367f114cc7ef8db81bb43c2560bd950f93f4c4507"
+		"revision": "542d253b6ed89e12eaf211458eb17456983472d44b25bdbe43e4742db3ec8c42"
 	},
 	{
 		"url": "icons/Icon-maskable-512.png",
-		"revision": "f8d659c4ad2354019e2b64d1cf14c6744930fee84f20bb5969af45bcd989d6e8"
+		"revision": "1570f0c03edeb5d49df6ff74d0eeb1f41313fb64c0c6170d091893ebb706d13d"
 	},
 	{
 		"url": "index.html",
-		"revision": "bb874ce4bb0873eb7f1c56fa641c7a283a4750c58494db014891f2787d6848b4"
+		"revision": "68e468bf840d686e0ed2b69fac91599e0c2cb75e2e9398e77e9f1bf1eab88112"
 	},
 	{
 		"url": "manifest.json",
-		"revision": "b2f1ea24ec2b71a5d62fb8a537aaeeadec299b43ed33aab4dd96a77414130a25"
+		"revision": "cd1e84456e270131a2418cbd016436747cbf6c58a5c680dfbacf81ebf769c63e"
+	},
+	{
+		"url": "splash.webp",
+		"revision": "35ad87aedd03d98596515a818afa4b85cdd74c21e401a402e4da3aa099243306"
 	}
 ];

@@ -70,8 +70,6 @@ class _SpritesDetailPageState extends State<SpritesDetailPage> {
 		return Scaffold(
 			appBar: AppBar(
 				title: Text(cat?.name ?? ParentStrings.spritesDetailTitle),
-				backgroundColor: AppColors.primary,
-				foregroundColor: Colors.white,
 			),
 			body: cat == null
 					? const Center(child: Text("找不到此分類"))
@@ -176,7 +174,7 @@ class _SectionHeader extends StatelessWidget {
 				style: const TextStyle(
 					fontSize: 14,
 					fontWeight: FontWeight.bold,
-					color: AppColors.primary,
+					color: AppColors.honeyDeep,
 				),
 			),
 		);
@@ -203,11 +201,13 @@ class _SpriteTile extends StatelessWidget {
 		final ui.Image? img = registry.atlas.cachedImage(sheet.file);
 		final bool hasVoice = registry.hasNameVoice(item);
 		return Material(
-			color: Colors.white,
-			borderRadius: BorderRadius.circular(8),
-			elevation: 1,
+			color: AppColors.paper,
+			shape: RoundedRectangleBorder(
+				borderRadius: BorderRadius.circular(14),
+				side: BorderSide(color: AppColors.ink.withValues(alpha: 0.08)),
+			),
 			child: InkWell(
-				borderRadius: BorderRadius.circular(8),
+				borderRadius: BorderRadius.circular(14),
 				onTap: onTap,
 				child: Column(
 					children: <Widget>[
@@ -241,14 +241,14 @@ class _SpriteTile extends StatelessWidget {
 									Flexible(
 										child: Text(
 											item.name,
-											style: const TextStyle(fontSize: 12),
+											style: const TextStyle(fontSize: 12, color: AppColors.ink),
 											overflow: TextOverflow.ellipsis,
 										),
 									),
 									if (hasVoice) ...<Widget>[
 										const SizedBox(width: 4),
 										Icon(Icons.volume_up,
-												size: 12, color: Colors.grey.shade600),
+												size: 12, color: AppColors.ink.withValues(alpha: 0.5)),
 									],
 								],
 							),

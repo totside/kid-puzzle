@@ -1,6 +1,8 @@
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 
+import "../../core/routing/top_route_observer.dart";
+
 /// Web 版專用：偵測到畫面為直向時，顯示滿版遮罩提示使用者把裝置打橫。
 ///
 /// 包在 [MaterialApp.builder] 提供的 `child` 外層；非 web 平台 / 橫向時
@@ -21,14 +23,19 @@ class RotateDeviceOverlay extends StatelessWidget {
 		// （拼圖按 4:3 設計），所以一視同仁顯示提示。
 		// 1:1 邊界用 `>=` 還是 `>`：選嚴格 `>`，正方形時 pass-through 給玩家機會玩。
 
-		return Stack(
-			children: <Widget>[
-				child,
-				if (isPortrait)
-					const Positioned.fill(
-						child: _PortraitBlocker(),
-					),
-			],
+		// 已設計好直向版面的頁面（目前只有首頁）不擋。
+		return ValueListenableBuilder<bool>(
+			valueListenable: portraitAllowed,
+			child: child,
+			builder: (BuildContext context, bool allowed, Widget? child) => Stack(
+				children: <Widget>[
+					child!,
+					if (isPortrait && !allowed)
+						const Positioned.fill(
+							child: _PortraitBlocker(),
+						),
+				],
+			),
 		);
 	}
 }

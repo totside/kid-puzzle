@@ -89,8 +89,6 @@ class _GalleryDetailPageState extends State<GalleryDetailPage> {
 							? "${GalleryDetailStrings.selected} ${_selected.length}"
 							: set.name,
 				),
-				backgroundColor: AppColors.primary,
-				foregroundColor: Colors.white,
 				actions: <Widget>[
 					if (editable && _inSelectionMode)
 						IconButton(
@@ -134,11 +132,13 @@ class _GalleryDetailPageState extends State<GalleryDetailPage> {
 						)
 					: Consumer<BackgroundAssetCache>(
 							builder: (BuildContext ctx, BackgroundAssetCache cache, _) {
+								// 直向畫面較窄，一列三張；橫向一列四張
+								final Size screen = MediaQuery.sizeOf(ctx);
 								return GridView.builder(
 									padding: const EdgeInsets.all(8),
 									gridDelegate:
-											const SliverGridDelegateWithFixedCrossAxisCount(
-										crossAxisCount: 4,
+											SliverGridDelegateWithFixedCrossAxisCount(
+										crossAxisCount: screen.height > screen.width ? 3 : 4,
 										crossAxisSpacing: 8,
 										mainAxisSpacing: 8,
 										childAspectRatio: 4 / 3,
@@ -569,7 +569,7 @@ class _Thumbnail extends StatelessWidget {
 				fit: StackFit.expand,
 				children: <Widget>[
 					ClipRRect(
-						borderRadius: BorderRadius.circular(8),
+						borderRadius: BorderRadius.circular(12),
 						child: imageWidget,
 					),
 					if (selectionMode)
@@ -579,7 +579,7 @@ class _Thumbnail extends StatelessWidget {
 							child: Container(
 								decoration: BoxDecoration(
 									shape: BoxShape.circle,
-									color: selected ? AppColors.primary : Colors.white70,
+									color: selected ? AppColors.honey : Colors.white70,
 									border: Border.all(color: Colors.white, width: 2),
 								),
 								width: 24,
@@ -593,8 +593,8 @@ class _Thumbnail extends StatelessWidget {
 					if (selected)
 						Container(
 							decoration: BoxDecoration(
-								borderRadius: BorderRadius.circular(8),
-								color: AppColors.primary.withValues(alpha: 0.25),
+								borderRadius: BorderRadius.circular(12),
+								color: AppColors.honey.withValues(alpha: 0.25),
 							),
 						),
 				],
