@@ -12,6 +12,7 @@ import "../../../core/storage/settings_repository.dart";
 import "../../../shared/widgets/click_sound.dart";
 import "../../../shared/widgets/font_ready_signal.dart";
 import "../../../shared/widgets/tutorial_bubble.dart";
+import "../../../shared/widgets/tutorial_showcase.dart";
 import "../../shared/screen_lock_option.dart";
 
 /// 記憶遊戲設定頁：選每關配對組數範圍（2~10 組，即 4~20 張卡）。
@@ -79,11 +80,13 @@ class _MemoryGameSetupPageState extends State<MemoryGameSetupPage> {
 		required String text,
 		required Widget child,
 	}) {
-		return Showcase.withWidget(
-			key: key,
-			container: TutorialBubble(text: text, onTap: _showcase.next),
-			targetBorderRadius: const BorderRadius.all(Radius.circular(8)),
-			child: child,
+		return TutorialShowcase(
+			builder: (_) => Showcase.withWidget(
+				key: key,
+				container: TutorialBubble(text: text, onTap: _showcase.next),
+				targetBorderRadius: const BorderRadius.all(Radius.circular(8)),
+				child: child,
+			),
 		);
 	}
 

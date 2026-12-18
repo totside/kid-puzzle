@@ -16,6 +16,7 @@ import "../../../shared/widgets/centered_showcase_bubble.dart";
 import "../../../shared/widgets/click_sound.dart";
 import "../../../shared/widgets/font_ready_signal.dart";
 import "../../../shared/widgets/tutorial_bubble.dart";
+import "../../../shared/widgets/tutorial_showcase.dart";
 // 家長鎖暫時停用、保留 import 以便日後恢復（見 _enterParent）。
 // ignore: unused_import
 import "../../../shared/widgets/parental_lock_dialog.dart";
@@ -123,6 +124,50 @@ class _HomePageState extends State<HomePage> with RouteAware {
 
 	@override
 	Widget build(BuildContext context) {
+		// 在這裡建好再交給 TutorialShowcase：它的 builder 會在首頁沒有重建時單獨
+		// 執行（尺寸變動、字型載入），不能在裡面用首頁的 context 做 watch。
+		final Widget gearButton = GearButton(
+			onLongPressComplete: () => _enterParent(context),
+			bigKidMode: context.read<SettingsRepository>().bigKidMode,
+			// Android 有新版時加小紅點（不跳對話框，首頁是小朋友在點的）
+			showBadge: context.watch<UpdateChecker>().hasUpdate,
+		);
+		// 四個模式排成 2 × 2（橫排四顆在手機上超出畫面寬度）
+		final Widget modeButtons = Column(
+			mainAxisSize: MainAxisSize.min,
+			children: <Widget>[
+				Row(
+					mainAxisSize: MainAxisSize.min,
+					children: <Widget>[
+						_StartButton(
+							label: HomeStrings.startInsetPuzzle,
+							onPressed: () => _openMode(AppRoutes.insetPuzzleSetup),
+						),
+						const SizedBox(width: 24),
+						_StartButton(
+							label: HomeStrings.startMultiPuzzle,
+							onPressed: () => _openMode(AppRoutes.puzzleSetup),
+						),
+					],
+				),
+				const SizedBox(height: 20),
+				Row(
+					mainAxisSize: MainAxisSize.min,
+					children: <Widget>[
+						_StartButton(
+							label: HomeStrings.startMemoryGame,
+							onPressed: () => _openMode(AppRoutes.memoryGameSetup),
+						),
+						const SizedBox(width: 24),
+						// 瀏覽器不支援 3D 時照樣顯示，進去後提示升級（見 CountingPage）
+						_StartButton(
+							label: HomeStrings.startCounting,
+							onPressed: () => _openMode(AppRoutes.countingSetup),
+						),
+					],
+				),
+			],
+		);
 		return Scaffold(
 			body: Container(
 				decoration: const BoxDecoration(
@@ -142,67 +187,30 @@ class _HomePageState extends State<HomePage> with RouteAware {
 							Positioned(
 								top: 12,
 								right: 12,
-								child: Showcase.withWidget(
-									key: _gearKey,
-									targetShapeBorder: const CircleBorder(),
-									container: TutorialBubble(
-										text: HomeStrings.gearTutorial,
-										onTap: _showcase.next,
-									),
-									child: GearButton(
-										onLongPressComplete: () => _enterParent(context),
-										bigKidMode:
-												context.read<SettingsRepository>().bigKidMode,
-										// Android 有新版時加小紅點（不跳對話框，首頁是小朋友在點的）
-										showBadge: context.watch<UpdateChecker>().hasUpdate,
+								child: TutorialShowcase(
+									builder: (_) => Showcase.withWidget(
+										key: _gearKey,
+										targetShapeBorder: const CircleBorder(),
+										container: TutorialBubble(
+											text: HomeStrings.gearTutorial,
+											onTap: _showcase.next,
+										),
+										child: gearButton,
 									),
 								),
 							),
 							// 中央：模式按鈕。教學氣泡高亮整排按鈕、文案不綁特定模式。
 							Center(
-								child: Showcase.withWidget(
-									key: _startKey,
-									targetBorderRadius:
-											const BorderRadius.all(Radius.circular(48)),
-									container: TutorialBubble(
-										text: HomeStrings.startTutorial,
-										onTap: _showcase.next,
-									),
-									// 四個模式排成 2 × 2（橫排四顆在手機上超出畫面寬度）
-									child: Column(
-										mainAxisSize: MainAxisSize.min,
-										children: <Widget>[
-											Row(
-												mainAxisSize: MainAxisSize.min,
-												children: <Widget>[
-													_StartButton(
-														label: HomeStrings.startInsetPuzzle,
-														onPressed: () => _openMode(AppRoutes.insetPuzzleSetup),
-													),
-													const SizedBox(width: 24),
-													_StartButton(
-														label: HomeStrings.startMultiPuzzle,
-														onPressed: () => _openMode(AppRoutes.puzzleSetup),
-													),
-												],
-											),
-											const SizedBox(height: 20),
-											Row(
-												mainAxisSize: MainAxisSize.min,
-												children: <Widget>[
-													_StartButton(
-														label: HomeStrings.startMemoryGame,
-														onPressed: () => _openMode(AppRoutes.memoryGameSetup),
-													),
-													const SizedBox(width: 24),
-													// 瀏覽器不支援 3D 時照樣顯示，進去後提示升級（見 CountingPage）
-													_StartButton(
-														label: HomeStrings.startCounting,
-														onPressed: () => _openMode(AppRoutes.countingSetup),
-													),
-												],
-											),
-										],
+								child: TutorialShowcase(
+									builder: (_) => Showcase.withWidget(
+										key: _startKey,
+										targetBorderRadius:
+												const BorderRadius.all(Radius.circular(48)),
+										container: TutorialBubble(
+											text: HomeStrings.startTutorial,
+											onTap: _showcase.next,
+										),
+										child: modeButtons,
 									),
 								),
 							),

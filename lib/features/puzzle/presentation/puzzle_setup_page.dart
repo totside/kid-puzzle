@@ -12,6 +12,7 @@ import "../../../core/routing/app_router.dart";
 import "../../../core/storage/settings_repository.dart";
 import "../../../shared/widgets/click_sound.dart";
 import "../../../shared/widgets/tutorial_bubble.dart";
+import "../../../shared/widgets/tutorial_showcase.dart";
 import "../../shared/screen_lock_option.dart";
 import "../domain/services/cell_planner.dart";
 import "../puzzle_dimens.dart";
@@ -165,12 +166,14 @@ class _PuzzleSetupPageState extends State<PuzzleSetupPage> {
 			required Widget child,
 			TooltipPosition position = TooltipPosition.bottom,
 		}) {
-			return Showcase.withWidget(
-				key: key,
-				container: TutorialBubble(text: text, onTap: _showcase.next),
-				tooltipPosition: position,
-				targetBorderRadius: const BorderRadius.all(Radius.circular(8)),
-				child: child,
+			return TutorialShowcase(
+				builder: (_) => Showcase.withWidget(
+					key: key,
+					container: TutorialBubble(text: text, onTap: _showcase.next),
+					tooltipPosition: position,
+					targetBorderRadius: const BorderRadius.all(Radius.circular(8)),
+					child: child,
+				),
 			);
 		}
 		return Scaffold(
@@ -270,23 +273,25 @@ class _PuzzleSetupPageState extends State<PuzzleSetupPage> {
 															key: _tutorialCutModeKey,
 															text: SetupStrings.cutModeTutorial,
 															position: TooltipPosition.top,
-															child: Showcase.withWidget(
-																key: _cutModeRequiredKey,
-																container: TutorialBubble(
-																	text: SetupStrings.cutModeRequired,
-																	onTap: _showcase.next,
-																),
-																tooltipPosition: TooltipPosition.top,
-																targetBorderRadius:
-																		const BorderRadius.all(Radius.circular(12)),
-																child: _CutModeCard(
-																	selected: _cutModes,
-																	onChanged: (Set<CutMode> sel) {
-																		_click();
-																		setState(
-																				() => _cutModes = Set<CutMode>.from(sel));
-																		_persist();
-																	},
+															child: TutorialShowcase(
+																builder: (_) => Showcase.withWidget(
+																	key: _cutModeRequiredKey,
+																	container: TutorialBubble(
+																		text: SetupStrings.cutModeRequired,
+																		onTap: _showcase.next,
+																	),
+																	tooltipPosition: TooltipPosition.top,
+																	targetBorderRadius:
+																			const BorderRadius.all(Radius.circular(12)),
+																	child: _CutModeCard(
+																		selected: _cutModes,
+																		onChanged: (Set<CutMode> sel) {
+																			_click();
+																			setState(() =>
+																					_cutModes = Set<CutMode>.from(sel));
+																			_persist();
+																		},
+																	),
 																),
 															),
 														),

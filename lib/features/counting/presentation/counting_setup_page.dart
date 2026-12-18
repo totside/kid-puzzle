@@ -13,6 +13,7 @@ import "../../../core/storage/settings_repository.dart";
 import "../../../shared/widgets/click_sound.dart";
 import "../../../shared/widgets/font_ready_signal.dart";
 import "../../../shared/widgets/tutorial_bubble.dart";
+import "../../../shared/widgets/tutorial_showcase.dart";
 import "../../shared/screen_lock_option.dart";
 import "../domain/counting_species.dart";
 import "counting_page.dart";
@@ -93,11 +94,13 @@ class _CountingSetupPageState extends State<CountingSetupPage> {
 
 	/// 把 [child] 包進教學 Showcase，點氣泡推進下一步。
 	Widget _tutorialWrap({required GlobalKey key, required String text, required Widget child}) {
-		return Showcase.withWidget(
-			key: key,
-			container: TutorialBubble(text: text, onTap: _showcase.next),
-			targetBorderRadius: const BorderRadius.all(Radius.circular(8)),
-			child: child,
+		return TutorialShowcase(
+			builder: (_) => Showcase.withWidget(
+				key: key,
+				container: TutorialBubble(text: text, onTap: _showcase.next),
+				targetBorderRadius: const BorderRadius.all(Radius.circular(8)),
+				child: child,
+			),
 		);
 	}
 

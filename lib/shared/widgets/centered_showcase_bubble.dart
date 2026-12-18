@@ -1,7 +1,10 @@
+import "dart:ui" as ui;
+
 import "package:flutter/material.dart";
 import "package:showcaseview/showcaseview.dart";
 
 import "tutorial_bubble.dart";
+import "tutorial_showcase.dart";
 
 /// 教學流程中的「純說明氣泡」步驟：不指向任何 widget、只在畫面中央顯示一段
 /// 比較大的文字氣泡。可以與其他 [Showcase] 共用同一個 startShowCase 序列。
@@ -40,20 +43,23 @@ class CenteredShowcaseBubble extends StatelessWidget {
 		// anchor 放在畫面正中央，配 tooltipPosition: bottom + gap 0 →
 		// 套件會把氣泡 paint 在 anchor 正下方。氣泡自己用 OverflowBox + SizedBox
 		// 撐成全螢幕高度後再置中對齊，視覺上回到畫面正中央。
+		// [TutorialShowcase]：切換全螢幕等尺寸變動、字型載入後重新計算位置。
 		return Align(
 			alignment: Alignment.center,
-			child: Showcase.withWidget(
-				key: showcaseKey,
-				container: _CenteredBubbleWrapper(message: message, onTap: onTap),
-				overlayColor: Colors.black,
-				overlayOpacity: 0.75,
-				// 背景 barrier tap 也走同一個 callback；套件本身在執行完 onBarrierClick
-				// 後會自動 next，所以這裡不要再呼叫 ShowcaseView.next。
-				onBarrierClick: onTap,
-				tooltipPosition: TooltipPosition.bottom,
-				targetTooltipGap: 0,
-				// target 是 1×1 透明點；視覺上看不見、被氣泡卡片蓋住。
-				child: const SizedBox(width: 1, height: 1),
+			child: TutorialShowcase(
+				builder: (_) => Showcase.withWidget(
+					key: showcaseKey,
+					container: _CenteredBubbleWrapper(message: message, onTap: onTap),
+					overlayColor: Colors.black,
+					overlayOpacity: 0.75,
+					// 背景 barrier tap 也走同一個 callback；套件本身在執行完 onBarrierClick
+					// 後會自動 next，所以這裡不要再呼叫 ShowcaseView.next。
+					onBarrierClick: onTap,
+					tooltipPosition: TooltipPosition.bottom,
+					targetTooltipGap: 0,
+					// target 是 1×1 透明點；視覺上看不見、被氣泡卡片蓋住。
+					child: const SizedBox(width: 1, height: 1),
+				),
 			),
 		);
 	}
@@ -81,40 +87,30 @@ class _CenteredBubbleWrapper extends StatelessWidget {
 
 	@override
 	Widget build(BuildContext context) {
-		// 先用 TutorialBubble.computeHeight 量出氣泡實際高度，把氣泡用
-		// Transform.translate 往上偏「半個高度」— 視覺中心剛好落在 anchor 上、
-		// 達成置中。Transform.translate 只動 paint 位置，hit-test bounds 維持
-		// 在 parent 範圍內（不會像 FractionalTranslation 那樣被 parent bounds 拒絕）。
-		final double height = TutorialBubble.computeHeight(
-			context,
-			text: message,
-			width: _bubbleWidth,
-			padding: _bubblePadding,
-			textStyle: _bubbleTextStyle,
-			textAlign: TextAlign.left,
-			leadingWidth: _iconSize,
-			leadingGap: _iconGap,
-			hasLeading: true,
-		);
-		// 用 SizedBox 撐成全螢幕高度、OverflowBox 把 child 限制到實際氣泡 size、
-		// 預設居中對齊 → 氣泡視覺位置直接落在畫面正中央。比 Transform.translate
-		// 好的地方：paint 位置 = hit-test 位置 = MouseRegion hover 區，桌機 click
-		// 與 cursor 行為完全一致；parent paint bounds 認得整個 SizedBox 範圍。
-		// SizedBox 把 wrapper 撐成全螢幕高 + 父層給的寬，OverflowBox 把氣泡限制
-		// 在實際 size 並居中。SizedBox 內氣泡上下方還是 wrapper 範圍，這部份的
-		// 點擊應該等同 barrier 點擊（推進到下一步），所以在外層用 GestureDetector
-		// 兜底。用 GestureDetector 而非 Listener：onTap 在瀏覽器 click event 觸發、
-		// 算 user gesture，requestFullscreen 才不會被拒絕（pointerdown 不算 gesture）。
+		// 畫面高度要從 View 取：showcaseview 的 overlay 裡 MediaQuery 是第一次
+		// 顯示時的快照，切換全螢幕後仍是舊尺寸（見 [TutorialShowcase]）。
+		final ui.FlutterView view = View.of(context);
+		final double screenHeight = view.physicalSize.height / view.devicePixelRatio;
+		// 用 SizedBox 撐成全螢幕高度、OverflowBox 讓氣泡依內容決定高度、
+		// 預設居中對齊 → 氣泡視覺位置直接落在畫面正中央。好處：paint 位置 =
+		// hit-test 位置 = MouseRegion hover 區，桌機 click 與 cursor 行為完全一致；
+		// parent paint bounds 認得整個 SizedBox 範圍。
+		// 氣泡高度不要事先量好再設成上限：字型晚到時文字換行數會變，舊的上限
+		// 會把後面幾行截掉（曾發生在首頁歡迎訊息）。
+		// SizedBox 內氣泡上下方還是 wrapper 範圍，這部份的點擊應該等同 barrier
+		// 點擊（推進到下一步），所以在外層用 GestureDetector 兜底。用
+		// GestureDetector 而非 Listener：onTap 在瀏覽器 click event 觸發、算
+		// user gesture，requestFullscreen 才不會被拒絕（pointerdown 不算 gesture）。
 		return GestureDetector(
 			behavior: HitTestBehavior.translucent,
 			onTap: onTap,
 			child: SizedBox(
-				height: MediaQuery.of(context).size.height,
+				height: screenHeight,
 				child: OverflowBox(
 					minWidth: 0,
 					maxWidth: _bubbleWidth,
 					minHeight: 0,
-					maxHeight: height,
+					maxHeight: screenHeight,
 					child: TutorialBubble(
 						text: message,
 						leading: ClipRRect(

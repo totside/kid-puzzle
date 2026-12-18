@@ -2,10 +2,11 @@ import "package:flutter/material.dart";
 
 /// 教學氣泡卡：白底圓角陰影、上下輕微飄動引導視線。
 ///
-/// 自己用 TextPainter 量高度再固定 SizedBox，避開 showcaseview 5.0.x 用
+/// 自己用 TextPainter 量高度當最小高度，避開 showcaseview 5.0.x 用
 /// dry layout size 做 tightFor 最終 layout 時、Text 高度被算成單行而裁字。
-/// 字型 ready 前不要顯示（[FontReadyProbe] 已處理）— 否則 TextPainter
-/// 對中文字會量到 fallback tofu 寬度而 layout 失效。
+/// 網頁版的中文字型分段下載，教學開始後才載到的字會改變文字寬度，所以監聽
+/// [PaintingBinding.systemFonts]、字型變動時重新量。
+/// 位置的重新計算由外層的 [TutorialShowcase] 負責。
 ///
 /// 飄動動畫由自身的 AnimationController 跑、AnimatedBuilder 只重建外層
 /// Transform、內層用 RepaintBoundary 保護氣泡內容只 raster 一次。
@@ -58,35 +59,6 @@ class TutorialBubble extends StatefulWidget {
 	/// 無反應的問題。null 時氣泡不接事件。
 	final VoidCallback? onTap;
 
-	/// 量出氣泡實際渲染高度（含 padding），跟 build 時一致。
-	///
-	/// 給呼叫端在 layout 前需要知道氣泡高度的場景用（例如算 [Transform.translate]
-	/// 的 offset 把氣泡視覺往上偏自身一半高度）。
-	static double computeHeight(
-		BuildContext context, {
-		required String text,
-		required double width,
-		EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-		TextStyle textStyle = const TextStyle(
-			fontSize: 16,
-			color: Colors.black87,
-			height: 1.5,
-		),
-		TextAlign textAlign = TextAlign.start,
-		double leadingWidth = 0,
-		double leadingGap = 16,
-		bool hasLeading = false,
-	}) {
-		final double reserve = hasLeading ? leadingWidth + leadingGap : 0;
-		final TextPainter painter = TextPainter(
-			text: TextSpan(text: text, style: textStyle),
-			textDirection: TextDirection.ltr,
-			textScaler: MediaQuery.textScalerOf(context),
-			textAlign: textAlign,
-		)..layout(maxWidth: width - padding.horizontal - reserve);
-		return painter.height + padding.vertical;
-	}
-
 	@override
 	State<TutorialBubble> createState() => _TutorialBubbleState();
 }
@@ -110,12 +82,19 @@ class _TutorialBubbleState extends State<TutorialBubble>
 			parent: _controller,
 			curve: Curves.easeInOut,
 		);
+		PaintingBinding.instance.systemFonts.addListener(_onFontsChanged);
 	}
 
 	@override
 	void dispose() {
+		PaintingBinding.instance.systemFonts.removeListener(_onFontsChanged);
 		_controller.dispose();
 		super.dispose();
+	}
+
+	/// 字型載入後重建，重新量文字高度。
+	void _onFontsChanged() {
+		if (mounted) setState(() {});
 	}
 
 	@override

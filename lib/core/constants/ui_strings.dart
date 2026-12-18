@@ -27,7 +27,7 @@ class HomeStrings {
 	static const String welcomeMessage = "歡迎來到《童行動動腦》！"
 			"本應用程式特別針對幼兒進行開發，"
 			"在操作上特別考慮到幼兒的手部協調特性，"
-			"搭配精心製作的可愛風格插畫，喜歡大小朋友都喜歡！";
+			"搭配精心製作的可愛風格插畫，希望大小朋友都喜歡！";
 	static const String startTutorial = "點選想玩的遊戲就可以開始囉！"
 			"我們未來還會再加入更多內容，敬請期待！";
 	static const String gearTutorial = "從這邊可以進入設定頁；"
