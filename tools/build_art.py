@@ -6,6 +6,7 @@
 產出：
 - App 圖示：web/icons/*、web/favicon.png、Android mipmap、assets/images/ui/app_icon.png
 - 模式圖示：assets/images/ui/mode_*.png（2×2 原稿拆開、去背；有個別重畫的 art/source/mode_*.jpg 時用它）
+- 首頁吉祥物：assets/images/ui/mascot_home.png（去背、裁到外框）
 - 首頁背景：assets/images/ui/home_bg.webp（1:1，程式端依畫面比例裁切）
 - 網頁版載入畫面：web/splash.webp
 """
@@ -87,6 +88,16 @@ def build_mode_icons() -> None:
 		fit_square(remove_background(cell), 384).save(UI / f"{name}.png", optimize=True)
 
 
+def build_mascot() -> None:
+	"""首頁左下角的吉祥物（開心地往右上看著模式卡片）：去背後裁到外框，不補成正方形。"""
+	img = remove_background(Image.open(SRC / "mascot_home.jpg").convert("RGB"))
+	bbox = img.getchannel("A").point(lambda a: 255 if a > 40 else 0).getbbox()
+	img = img.crop(bbox)
+	height = 480
+	img = img.resize((round(img.width * height / img.height), height), Image.LANCZOS)
+	img.save(UI / "mascot_home.png", optimize=True)
+
+
 def build_backgrounds() -> None:
 	Image.open(SRC / "home_bg.jpg").convert("RGB").save(UI / "home_bg.webp", quality=82, method=6)
 	Image.open(SRC / "web_splash.jpg").convert("RGB").resize((1024, 1024), Image.LANCZOS).save(
@@ -96,5 +107,6 @@ def build_backgrounds() -> None:
 if __name__ == "__main__":
 	build_app_icon()
 	build_mode_icons()
+	build_mascot()
 	build_backgrounds()
 	print("done")

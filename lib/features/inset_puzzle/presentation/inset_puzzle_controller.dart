@@ -12,6 +12,7 @@ import "../../puzzle/presentation/puzzle_controller.dart" show PuzzleStageLayout
 import "../../shared/draggable_controller.dart";
 import "../../shared/macaron_color.dart";
 import "../../shared/scatter_layout.dart";
+import "../../shared/screen_turns.dart";
 import "../../shared/touch_vote_hit.dart";
 import "../domain/inset_piece.dart";
 import "../domain/profanity_filter.dart";
@@ -226,10 +227,14 @@ class InsetPuzzleController extends DraggableController<InsetPiece> {
 	// ───────── Rescale ─────────
 
 	/// 視窗 / canvas 尺寸變動時呼叫。重算 [boardRect]、所有 slot 與未鎖定片位置。
-	void rescaleStage(PuzzleStageLayout newStage) {
+	///
+	/// [turnDelta] ≠ 0 表示手機轉向（見 screen_turns.dart）：未鎖定片依散落區轉 90° 對應過去，
+	/// 停在實體上原本的位置；[fromLandscape] 是轉向前的方向。
+	void rescaleStage(PuzzleStageLayout newStage, {int turnDelta = 0, bool fromLandscape = true}) {
 		final ui.Size oldTotal = stageLayout.totalSize;
 		if (oldTotal.width <= 0 || oldTotal.height <= 0) return;
 		final ui.Rect oldBoard = boardRect;
+		final ui.Rect oldScatter = stageLayout.scatterRect;
 
 		// 1. 算新 boardRect（newStage.boardRect 內最大 4:3、置中）
 		boardRect = _fit43(newStage.boardRect);
@@ -257,12 +262,23 @@ class InsetPuzzleController extends DraggableController<InsetPiece> {
 				// 未鎖定片：用「中心相對 totalSize 比例」重映射
 				final double oldCx = p.currentPosition.dx + (p.displaySize.width / 2) / sx;
 				final double oldCy = p.currentPosition.dy + (p.displaySize.height / 2) / sy;
-				final double ratioX = oldCx / oldTotal.width;
-				final double ratioY = oldCy / oldTotal.height;
-				p.currentPosition = ui.Offset(
-					ratioX * newStage.totalSize.width - newW / 2,
-					ratioY * newStage.totalSize.height - newH / 2,
-				);
+				if (turnDelta != 0) {
+					final ui.Offset c = remapScatterPoint(
+						ui.Offset(oldCx, oldCy),
+						oldScatter,
+						newStage.scatterRect,
+						turnDelta,
+						fromLandscape: fromLandscape,
+					);
+					p.currentPosition = ui.Offset(c.dx - newW / 2, c.dy - newH / 2);
+				} else {
+					final double ratioX = oldCx / oldTotal.width;
+					final double ratioY = oldCy / oldTotal.height;
+					p.currentPosition = ui.Offset(
+						ratioX * newStage.totalSize.width - newW / 2,
+						ratioY * newStage.totalSize.height - newH / 2,
+					);
+				}
 			}
 		}
 

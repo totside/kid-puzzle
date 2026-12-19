@@ -17,6 +17,7 @@ import "../../../core/sprites/sprite_manifest.dart";
 import "../../../core/sprites/sprite_registry.dart";
 import "../../../core/sprites/sprite_selection.dart";
 import "../../../core/storage/settings_repository.dart";
+import "../../../core/system/screen_rotation.dart";
 import "../../../shared/widgets/centered_showcase_bubble.dart";
 import "../../../shared/widgets/click_sound.dart";
 import "../../../shared/widgets/font_ready_signal.dart";
@@ -27,6 +28,7 @@ import "../../shared/cache_aware_picker.dart";
 import "../../shared/cooldown_picker.dart";
 import "../../shared/macaron_color.dart";
 import "../../shared/screen_lock_option.dart";
+import "../../shared/screen_turns.dart";
 import "../domain/memory_board.dart";
 import "../domain/memory_grid_layout.dart";
 import "memory_game_setup_page.dart";
@@ -63,6 +65,10 @@ class _MemoryGamePageState extends State<MemoryGamePage> {
 	/// 左側對稱保留、讓盤面視覺置中。
 	static const double _sideGutter = 84;
 	static const double _verticalGutter = 20;
+
+	/// 手機轉向時卡片停在實體上原本的位置、各自轉正（見 [ScreenTurnTracker]）。
+	/// 版面以橫向為基準計算，上面的 gutter 是基準座標下的左右 / 上下。
+	final ScreenTurnTracker _turns = ScreenTurnTracker();
 
 	final Random _random = Random();
 
@@ -111,6 +117,12 @@ class _MemoryGamePageState extends State<MemoryGamePage> {
 			onFinish: () =>
 					unawaited(AnalyticsService.instance.logTutorialComplete("memory")),
 		);
+		ScreenRotation.changes.addListener(_onRotationReported);
+	}
+
+	/// Android 的旋轉角度比新尺寸晚到時，修正剛才用預設方向算的版面。
+	void _onRotationReported() {
+		if (_turns.correct(_turns.lastAngle, ScreenRotation.current) && mounted) setState(() {});
 	}
 
 	@override
@@ -132,6 +144,7 @@ class _MemoryGamePageState extends State<MemoryGamePage> {
 		// 離開時若有未完成的關卡 → 送 level_exit（已完成的不會重複送）。
 		unawaited(_level?.tracker.exit());
 		_showcase.unregister();
+		ScreenRotation.changes.removeListener(_onRotationReported);
 		// 解除 app pinning；非 Android / 未啟用都 no-op。
 		disableScreenLockGuard();
 		super.dispose();
@@ -446,11 +459,15 @@ class _MemoryGamePageState extends State<MemoryGamePage> {
 	}
 
 	List<Widget> _buildCards(_MemoryLevel level, Size size, EdgeInsets safe) {
+		// 在橫向的基準座標裡排版，再轉到目前的畫面座標
+		final int turns = _turns.update(size);
+		final Size base = baseSizeOf(size, turns);
+		final EdgeInsets baseSafe = baseInsetsOf(safe, turns);
 		final Rect area = Rect.fromLTRB(
-			safe.left + _sideGutter,
-			safe.top + _verticalGutter,
-			size.width - safe.right - _sideGutter,
-			size.height - safe.bottom - _verticalGutter,
+			baseSafe.left + _sideGutter,
+			baseSafe.top + _verticalGutter,
+			base.width - baseSafe.right - _sideGutter,
+			base.height - baseSafe.bottom - _verticalGutter,
 		);
 		final MemoryGridLayout layout = MemoryGridLayout.compute(
 			area: area,
@@ -461,7 +478,7 @@ class _MemoryGamePageState extends State<MemoryGamePage> {
 			for (final MemoryCard<String> card in level.board.cards)
 				Positioned.fromRect(
 					key: ValueKey<String>("memory-${level.id}-${card.index}"),
-					rect: layout.rects[card.index],
+					rect: turnRect(layout.rects[card.index], base, turns),
 					child: MemoryCardView(
 						faceUp: card.state != MemoryCardState.faceDown,
 						removing: level.removing.contains(card.index),

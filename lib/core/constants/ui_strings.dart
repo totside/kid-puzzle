@@ -79,8 +79,12 @@ class PuzzleStrings {
 			"勾選或新增至少一套含圖片的圖庫。";
 	static const String ok = "好";
 
-	static const String tutorial = "將拼片逐一放回左邊的框中以完成拼圖。"
-			"長壓右上角的關閉圖示即可退出"
+	static const String tutorial = "將拼片逐一放回左邊的框中以完成拼圖。$_tutorialClose";
+
+	/// 直向時拼圖盤在下方。
+	static const String tutorialPortrait = "將拼片逐一放回下面的框中以完成拼圖。$_tutorialClose";
+
+	static const String _tutorialClose = "長壓右上角的關閉圖示即可退出"
 			"（為了避免誤觸，必須先將附近的拼片移開、圖示才會出現喔～）";
 
 	static const String levelComplete = "你完成囉！";
@@ -350,6 +354,7 @@ String _buildPreheatCharSet() {
 		PuzzleStrings.noGalleryDesc,
 		PuzzleStrings.ok,
 		PuzzleStrings.tutorial,
+		PuzzleStrings.tutorialPortrait,
 		PuzzleStrings.levelComplete,
 		PuzzleStrings.nextLevel,
 		PuzzleStrings.needNetworkTitle,

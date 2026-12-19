@@ -8,7 +8,7 @@
         android:maxSdkVersion="32" />
 
     <application
-        android:label="童行動動腦"
+        android:label="${appLabel}"
         android:name=".MainApplication"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -43,6 +43,10 @@
         <meta-data
             android:name="google_analytics_automatic_screen_reporting_enabled"
             android:value="false" />
+        <!-- 測試版（-P dev=true）不送使用數據，見 app/build.gradle.kts -->
+        <meta-data
+            android:name="firebase_analytics_collection_deactivated"
+            android:value="${analyticsDeactivated}" />
         <!-- 3D（數數看）用的 flutter_scene 建立在 Flutter GPU 上，Android 要明確開啟 -->
         <meta-data
             android:name="io.flutter.embedding.android.EnableFlutterGPU"

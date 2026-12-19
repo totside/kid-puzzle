@@ -18,10 +18,18 @@ final ValueNotifier<bool> portraitAllowed = ValueNotifier<bool>(false);
 ///
 /// 沒有名稱的 route（對話框等）沿用底下頁面的狀態，不改變。
 class TopRouteObserver extends NavigatorObserver {
-	/// 開放直向的頁面：首頁與家長區（圖片裁切頁的版面還沒調整，維持橫向）。
+	/// 開放直向的頁面（目前是全部）。之後新增只能橫向的頁面時，不要加進來即可。
 	static bool _allowsPortrait(String name) =>
 			name == AppRoutes.home ||
-			(name.startsWith(AppRoutes.parentHome) && name != AppRoutes.parentImageCrop);
+			name == AppRoutes.puzzleSetup ||
+			name == AppRoutes.insetPuzzleSetup ||
+			name == AppRoutes.memoryGameSetup ||
+			name == AppRoutes.memoryGame ||
+			name == AppRoutes.puzzle ||
+			name == AppRoutes.insetPuzzle ||
+			name == AppRoutes.counting ||
+			name == AppRoutes.countingSetup ||
+			name.startsWith(AppRoutes.parentHome);
 
 	@override
 	void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {

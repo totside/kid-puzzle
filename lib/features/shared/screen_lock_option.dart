@@ -8,6 +8,7 @@
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 
+import "../../core/constants/app_colors.dart";
 import "../../core/system/system_guard.dart";
 
 /// 此平台是否該顯示「鎖定畫面」設定。
@@ -25,9 +26,9 @@ Future<void> maybeEnableScreenLock(bool screenLockEnabled) async {
 /// 離開遊戲頁時呼叫；非 Android / 未啟用都 no-op。
 Future<void> disableScreenLockGuard() => SystemGuard.disable();
 
-/// 白底卡片內的一行 checkbox + label，跟多片拼圖玩法選項同樣風格。
+/// 選項卡片內的一行 checkbox + label。
 ///
-/// **不含**外層白卡——呼叫端要自己包 [Material]（通常是多個 row 共用一張卡）。
+/// **不含**外層卡片——呼叫端要自己包（通常是多個 row 共用一張 SetupOptionsCard）。
 class OptionCheckRow extends StatelessWidget {
 	const OptionCheckRow({
 		super.key,
@@ -60,7 +61,7 @@ class OptionCheckRow extends StatelessWidget {
 							style: const TextStyle(
 								fontSize: 18,
 								fontWeight: FontWeight.w600,
-								color: Colors.black87,
+								color: AppColors.ink,
 							),
 						),
 					],

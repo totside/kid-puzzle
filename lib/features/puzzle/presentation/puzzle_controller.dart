@@ -13,12 +13,13 @@ import "../domain/services/snap_detector.dart";
 import "../domain/services/triangle_planner.dart";
 import "../../shared/draggable_controller.dart";
 import "../../shared/scatter_layout.dart";
+import "../../shared/screen_turns.dart";
 import "../../shared/touch_vote_hit.dart";
 import "painters/bevel_painter.dart";
 
 /// 拼圖場景的可繪製區域劃分。
 ///
-/// 拼圖盤（左側）與散落區（右側）以一條垂直分割線為界。
+/// 橫向：拼圖盤（左側）與散落區（右側）以一條垂直分割線為界；直向：拼圖盤在下、散落區在上。
 class PuzzleStageLayout {
 	PuzzleStageLayout({
 		required this.totalSize,
@@ -46,7 +47,10 @@ class PuzzleStageLayout {
 	/// 根據整體可用尺寸生成 layout：左半放拼圖盤、右半放散落區。
 	///
 	/// 拼圖盤本身用 4:3 比例，盡量塞滿左半的高度；橫向多餘的給散落區。
+	///
+	/// 直向（高 > 寬）時改成上下排：拼圖盤在下（寬度撐滿、最多佔一半高度），散落區在上。
 	static PuzzleStageLayout forSize(ui.Size totalSize) {
+		if (totalSize.height > totalSize.width) return _forPortrait(totalSize);
 		final double halfW = totalSize.width / 2;
 		final double h = totalSize.height;
 		// 4:3 比例：寬 = h * 4/3
@@ -73,6 +77,29 @@ class PuzzleStageLayout {
 			boardSize: ui.Size(boardW, boardH),
 			scatterOrigin: scatterOrigin,
 			scatterSize: scatterSize,
+		);
+	}
+
+	static PuzzleStageLayout _forPortrait(ui.Size totalSize) {
+		final double w = totalSize.width;
+		final double h = totalSize.height;
+		// 拼圖盤區：寬度撐滿、高度依 4:3，最多佔下半部
+		final double areaH = (w * 3 / 4).clamp(0, h / 2).toDouble();
+		double boardW = areaH * 4 / 3;
+		double boardH = areaH;
+		if (boardW > w) {
+			boardW = w;
+			boardH = boardW * 3 / 4;
+		}
+		boardW *= 0.95;
+		boardH *= 0.95;
+		final double areaTop = h - areaH;
+		return PuzzleStageLayout(
+			totalSize: totalSize,
+			boardOrigin: ui.Offset((w - boardW) / 2, areaTop + (areaH - boardH) / 2),
+			boardSize: ui.Size(boardW, boardH),
+			scatterOrigin: ui.Offset.zero,
+			scatterSize: ui.Size(w, areaTop),
 		);
 	}
 }
@@ -710,7 +737,10 @@ class PuzzleController extends DraggableController<PuzzlePiece> {
 	/// 以「中心點相對 totalSize 的比例不變」原則重新放置，再夾擠回畫面內。
 	///
 	/// 副作用：清空 bevel / frameBevel bitmap 快取（因為都跟新尺寸不符）。
-	void rescaleStage(PuzzleStageLayout newStage) {
+	///
+	/// [turnDelta] ≠ 0 表示手機轉向（見 screen_turns.dart）：未鎖定的群組以群組中心依散落區轉 90°
+	/// 對應過去（停在實體上原本的位置），成員之間的相對位置不變；[fromLandscape] 是轉向前的方向。
+	void rescaleStage(PuzzleStageLayout newStage, {int turnDelta = 0, bool fromLandscape = true}) {
 		final ui.Size oldBoard = stageLayout.boardSize;
 		if (oldBoard.width <= 0 || oldBoard.height <= 0) return;
 		final double sx = newStage.boardSize.width / oldBoard.width;
@@ -725,6 +755,28 @@ class PuzzleController extends DraggableController<PuzzlePiece> {
 		final ui.Size oldTotal = stageLayout.totalSize;
 		final ui.Offset oldBoardOrigin = stageLayout.boardOrigin;
 		final double sScalar = (sx + sy) / 2; // padding / tabSize 走均值
+
+		// 轉向時先記下各群組的舊中心（成員中心的平均）
+		final Map<int, ui.Offset> oldGroupCenter = <int, ui.Offset>{};
+		if (turnDelta != 0) {
+			final Map<int, List<ui.Offset>> members = <int, List<ui.Offset>>{};
+			for (final PuzzlePiece p in layout.pieces) {
+				if (p.locked) continue;
+				members.putIfAbsent(p.groupId, () => <ui.Offset>[]).add(p.currentPosition + p.sourceRect.center - p.sourceRect.topLeft);
+			}
+			members.forEach((int g, List<ui.Offset> cs) {
+				ui.Offset sum = ui.Offset.zero;
+				for (final ui.Offset c in cs) {
+					sum += c;
+				}
+				oldGroupCenter[g] = sum / cs.length.toDouble();
+			});
+		}
+		final ui.Rect oldScatter = stageLayout.scatterRect;
+		final Map<int, ui.Offset> newGroupCenter = <int, ui.Offset>{
+			for (final MapEntry<int, ui.Offset> e in oldGroupCenter.entries)
+				e.key: remapScatterPoint(e.value, oldScatter, newStage.scatterRect, turnDelta, fromLandscape: fromLandscape),
+		};
 
 		// 1. 縮放 layout-level 欄位
 		layout.boardSize = newStage.boardSize;
@@ -745,6 +797,17 @@ class PuzzleController extends DraggableController<PuzzlePiece> {
 				p.currentPosition = ui.Offset(
 					p.sourceRect.left + newStage.boardOrigin.dx,
 					p.sourceRect.top + newStage.boardOrigin.dy,
+				);
+			} else if (turnDelta != 0) {
+				// 轉向：群組中心轉 90° 對應過去，成員相對群組中心的位移照比例縮放
+				final ui.Offset oldC = p.currentPosition + oldSrc.center - oldSrc.topLeft;
+				final ui.Offset gOld = oldGroupCenter[p.groupId]!;
+				final ui.Offset gNew = newGroupCenter[p.groupId]!;
+				final ui.Offset rel = oldC - gOld;
+				final ui.Offset newC = gNew + ui.Offset(rel.dx * sx, rel.dy * sy);
+				p.currentPosition = ui.Offset(
+					newC.dx - p.sourceRect.width / 2,
+					newC.dy - p.sourceRect.height / 2,
 				);
 			} else {
 				// 未鎖定 piece：用「中心點相對 totalSize 比例」重映射。

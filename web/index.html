@@ -69,6 +69,14 @@
   <link rel="preload" href="flutter_bootstrap.js" as="script">
   <link rel="preload" href="canvaskit/canvaskit.wasm" as="fetch" crossorigin="anonymous">
   <link rel="preload" href="splash.webp" as="image">
+  <!-- 首頁圖片：Flutter 引擎還在下載時就先抓（Flutter 以 fetch 讀取 asset，所以用 as="fetch"）。
+       清單與 home_page.dart 的 _homeImages 一致。 -->
+  <link rel="preload" href="assets/assets/images/ui/home_bg.webp" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="assets/assets/images/ui/mascot_home.png" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="assets/assets/images/ui/mode_inset.png" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="assets/assets/images/ui/mode_puzzle.png" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="assets/assets/images/ui/mode_memory.png" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="assets/assets/images/ui/mode_counting.png" as="fetch" crossorigin="anonymous">
 
   <style>
     /* 載入期間覆蓋整個畫面的 overlay：logo + 進度條 + 文字。
@@ -78,7 +86,7 @@
        - 33%：entrypoint 下載完（flutter_bootstrap.js 內 onEntrypointLoaded）
        - 66%：engine 初始化完
        - 90%：runApp 已呼叫
-       - 100%：flutter-first-frame + flutter-fonts-ready 都到 → 淡出 + remove */
+       - 100%：flutter-first-frame + flutter-fonts-ready + flutter-home-ready 都到 → 淡出 + remove */
     html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
     :root { color-scheme: only light; }
     body {
@@ -210,7 +218,13 @@
     var fontsReady = new Promise(function (resolve) {
       window.addEventListener("flutter-fonts-ready", resolve, { once: true });
     });
-    Promise.all([firstFrame, fontsReady]).then(function () {
+    // 首頁圖片解碼好（flutter-home-ready）才淡出，免得淡出後圖片才一張張冒出來。
+    // 第一幀之後最多再等 5 秒，任何意外都不會把載入畫面卡住。
+    var homeReady = new Promise(function (resolve) {
+      window.addEventListener("flutter-home-ready", resolve, { once: true });
+      firstFrame.then(function () { setTimeout(resolve, 5000); });
+    });
+    Promise.all([firstFrame, fontsReady, homeReady]).then(function () {
       var el = document.getElementById("loading");
       if (!el) return;
       el.classList.add("loaded");
@@ -401,7 +415,9 @@
 
       // 2026-12-05 以前曾用 `sw.js?coep=...` 區分 COEP；改回不帶參數的網址，
       // 舊的註冊會被這次註冊更新成新的 SW。
-      var swUrl = "sw.js";
+      // 正式站以外（本機、經 tunnel-gateway 的手機預覽）加 ?fresh：SW 改成網路優先，
+      // 重建後重新整理就看得到新版，不必等 stale-while-revalidate 多重整一次。
+      var swUrl = location.hostname === "totside.github.io" ? "sw.js" : "sw.js?fresh";
       var swHref = new URL(swUrl, location.href).href;
       // 這份文件是由哪個 SW 送出的：要在註冊前記下。新版 SW 啟用（skipWaiting）
       // 時會直接接管已開著的頁面，之後的 controller 就不代表這份文件的標頭了。

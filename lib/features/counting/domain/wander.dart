@@ -2,6 +2,8 @@ import "dart:math";
 
 import "package:vector_math/vector_math.dart";
 
+import "ground_shape.dart";
+
 /// 移動方向以 +Z 為前方：yaw = 0 時面向 +Z。地面座標 (x, z) 用 [Vector2] 的 (x, y) 表示。
 Vector2 forwardOf(double yaw) => Vector2(sin(yaw), cos(yaw));
 
@@ -54,7 +56,7 @@ class WanderAgent {
 	double timer;
 }
 
-/// 圓形地面上一群動物的閒晃行為：每隻站一下、走一兩步，不出界、彼此保持距離。
+/// 地面上一群動物的閒晃行為：每隻站一下、走一兩步，不出界、彼此保持距離。
 ///
 /// - 站著：倒數結束後走 1～2 步，方向優先挑接近目前面向的（少轉身），目的地要通過
 ///   [isFreeSpot]；找不到就繼續站著、過一下再試。
@@ -67,8 +69,8 @@ class WanderField {
 
 	final List<WanderAgent> agents;
 
-	/// 中心可以到的範圍半徑（地面半徑減掉身體預留量）。
-	final double bound;
+	/// 中心可以到的範圍（地面往內縮掉身體預留量）。
+	final GroundShape bound;
 
 	/// 站著 ↔ 走路的動畫淡入淡出時間（秒）。
 	final double blendTime;
@@ -76,7 +78,7 @@ class WanderField {
 	final Random _random;
 
 	/// 超出可活動的範圍。
-	bool outOfBounds(Vector2 p) => p.length > bound;
+	bool outOfBounds(Vector2 p) => !bound.contains(p);
 
 	/// 兩隻之間要保持的距離：取兩者需求的平均。
 	static double gap(WanderAgent a, WanderAgent b) => (a.clearance + b.clearance) / 2;
@@ -179,18 +181,15 @@ class WanderField {
 	}
 }
 
-/// 在半徑 [radius] 的圓內抽 [n] 個彼此距離 ≥ [spacing] 的點（拒絕取樣）。
+/// 在 [area] 內抽 [n] 個彼此距離 ≥ [spacing] 的點（拒絕取樣）。
 /// 運氣差抽不滿時整批重來；真的擠不下才逐步放寬距離。
-List<Vector2> pickSpots(int n, Random random, {required double radius, required double spacing}) {
+List<Vector2> pickSpots(int n, Random random, {required GroundShape area, required double spacing}) {
 	double s = spacing;
 	while (true) {
 		for (int attempt = 0; attempt < 50; attempt++) {
 			final List<Vector2> out = <Vector2>[];
 			for (int guard = 0; guard < 500 && out.length < n; guard++) {
-				// 圓內均勻分布（半徑取平方根）
-				final double r = radius * sqrt(random.nextDouble());
-				final double a = 2 * pi * random.nextDouble();
-				final Vector2 p = Vector2(r * cos(a), r * sin(a));
+				final Vector2 p = area.randomPoint(random);
 				if (out.every((Vector2 q) => q.distanceTo(p) >= s)) out.add(p);
 			}
 			if (out.length == n) return out;

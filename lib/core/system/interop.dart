@@ -24,6 +24,11 @@ void setAutoFullscreenPaused(bool paused) => setAutoFullscreenPausedImpl(paused)
 /// 由 `TopRouteObserver` 依頁面切換；其他平台 no-op（Android 走 SystemChrome）。
 void setPortraitAllowed(bool allowed) => setPortraitAllowedImpl(allowed);
 
+/// Dispatch `flutter-home-ready` DOM event：首頁圖片都解碼好了。
+///
+/// 給 web/index.html 的載入畫面收訊號用；其他平台 no-op。
+void dispatchHomeReadyEvent() => dispatchHomeReadyEventImpl();
+
 /// Dispatch `flutter-fonts-ready` DOM event。
 ///
 /// 給 web/index.html 的 spinner 隱藏邏輯收訊號用；其他平台 no-op。
@@ -60,6 +65,10 @@ String? pwaInstallHint() => pwaInstallHintImpl();
 /// Web 走 `window.open` + noopener；其他平台走 url_launcher 的
 /// `externalApplication` 模式（Android/iOS 都會跳出系統瀏覽器）。
 void openExternalUrl(String url) => openExternalUrlImpl(url);
+
+/// 網頁版：螢幕相對裝置自然方向的旋轉角度（0 / 90 / 180 / 270；裝置逆時針轉 90° 為 90）。
+/// 讀不到（不支援、非 web）回 null。
+int? webScreenAngle() => webScreenAngleImpl();
 
 /// Web 的啟動模式：`"pwa"`（已安裝、standalone）或 `"browser"`；非 web 回 null。
 String? webLaunchMode() => webLaunchModeImpl();

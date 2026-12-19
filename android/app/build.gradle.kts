@@ -27,6 +27,13 @@ val signingStorePassword = keystoreValue("storePassword", "ANDROID_KEYSTORE_PASS
 val signingKeyAlias = keystoreValue("keyAlias", "ANDROID_KEY_ALIAS")
 val signingKeyPassword = keystoreValue("keyPassword", "ANDROID_KEY_PASSWORD")
 
+// 測試版（可與正式版並存安裝）：flutter build apk --release -P dev=true
+// - applicationId 加 .dev、桌面名稱「童行動動腦 DEV」
+// - 用 debug 金鑰簽章（不會跟正式版搞混，也不需要正式金鑰）
+// - 不送使用數據：google-services.json 沒有 .dev 的設定，不處理（見下方 tasks），
+//   Dart 端仍會用 firebase_options 初始化 Firebase，所以另外在 manifest 關掉 Analytics
+val isDevBuild = project.hasProperty("dev")
+
 val hasReleaseSigning = signingStoreFile != null &&
     signingStorePassword != null &&
     signingKeyAlias != null &&
@@ -51,6 +58,9 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        if (isDevBuild) applicationIdSuffix = ".dev"
+        manifestPlaceholders["appLabel"] = if (isDevBuild) "童行動動腦 DEV" else "童行動動腦"
+        manifestPlaceholders["analyticsDeactivated"] = isDevBuild.toString()
     }
 
     signingConfigs {
@@ -74,11 +84,22 @@ android {
         release {
             // 有 release 簽署設定就用；沒有就 fallback 到 debug keys
             // （讓 `flutter run --release` 在沒有 keystore 的環境也能跑）
-            signingConfig = if (hasReleaseSigning) {
+            signingConfig = if (hasReleaseSigning && !isDevBuild) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }
+        }
+    }
+}
+
+// 測試版的 applicationId 在 google-services.json 裡沒有對應的設定，處理會失敗；改成只刪除自己的輸出。
+// 不能只設 enabled = false：之前建置留下的 values.xml 會原封不動被合併進去（童行選一選踩過）。
+if (isDevBuild) {
+    tasks.configureEach {
+        if (name.startsWith("process") && name.endsWith("GoogleServices")) {
+            actions.clear()
+            doLast { outputs.files.forEach { it.deleteRecursively() } }
         }
     }
 }

@@ -20,6 +20,7 @@ import "core/sprites/sprite_selection.dart";
 import "core/storage/gallery_repository.dart";
 import "core/storage/settings_repository.dart";
 import "core/system/interop.dart";
+import "core/system/screen_rotation.dart";
 import "core/update/update_checker.dart";
 import "firebase_options.dart";
 
@@ -40,12 +41,10 @@ Future<void> main() async {
 	installNoHistoryUrlStrategy();
 	// Web 手機瀏覽器：離開全螢幕後，觸碰畫面就重新進入（家長區除外）。
 	installAutoFullscreen();
+	ScreenRotation.install();
 
-	// 鎖定為橫向：4:3 圖在橫向體驗較好，幼兒平板/手機橫拿也是常見姿勢
-	await SystemChrome.setPreferredOrientations(<DeviceOrientation>[
-		DeviceOrientation.landscapeLeft,
-		DeviceOrientation.landscapeRight,
-	]);
+	// 畫面方向不在啟動時鎖定：各頁是否開放直向由 TopRouteObserver 依目前頁面設定（目前全部開放）。
+	// 啟動時先鎖橫向的話，Android 的啟動畫面會先轉成橫向、進首頁又轉回直向。
 
 	// 沉浸式全螢幕 + 系統手勢攔截：在 Android 端由 MainActivity.applyImmersive()
 	// 處理（含 systemGestureExclusionRects 與 onApplyWindowInsets re-hide）。

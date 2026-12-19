@@ -6,7 +6,7 @@ import "package:showcaseview/showcaseview.dart";
 
 import "../../../core/analytics/analytics_service.dart";
 import "../../../core/audio/audio_service.dart";
-import "../../../core/constants/app_colors.dart";
+import "../../../core/constants/asset_paths.dart";
 import "../../../core/constants/ui_strings.dart";
 import "../../../core/routing/app_router.dart";
 import "../../../core/storage/settings_repository.dart";
@@ -14,6 +14,7 @@ import "../../../shared/widgets/click_sound.dart";
 import "../../../shared/widgets/tutorial_bubble.dart";
 import "../../../shared/widgets/tutorial_showcase.dart";
 import "../../shared/screen_lock_option.dart";
+import "../../shared/setup_layout.dart";
 import "../domain/services/cell_planner.dart";
 import "../puzzle_dimens.dart";
 
@@ -171,244 +172,122 @@ class _PuzzleSetupPageState extends State<PuzzleSetupPage> {
 					key: key,
 					container: TutorialBubble(text: text, onTap: _showcase.next),
 					tooltipPosition: position,
-					targetBorderRadius: const BorderRadius.all(Radius.circular(8)),
+					targetBorderRadius: const BorderRadius.all(Radius.circular(20)),
 					child: child,
 				),
 			);
 		}
-		return Scaffold(
-			body: Container(
-				decoration: const BoxDecoration(
-					gradient: LinearGradient(
-						begin: Alignment.topLeft,
-						end: Alignment.bottomRight,
-						colors: <Color>[AppColors.primary, AppColors.accent],
+		return SetupScaffold(
+			title: HomeStrings.startMultiPuzzle,
+			iconAsset: AssetPaths.modePuzzleIcon,
+			ranges: <Widget>[
+				tutorialWrap(
+					key: _tutorialRangeKey,
+					text: SetupStrings.rangeTutorial,
+					child: SetupRangeCard(
+						title: SetupStrings.rangeTitle,
+						min: _absoluteMin,
+						max: _absoluteMax,
+						divisions: _rangeDivisions,
+						values: RangeValues(_min, _max),
+						onChanged: (RangeValues v) {
+							setState(() {
+								_min = v.start;
+								_max = v.end;
+							});
+							_persist();
+						},
 					),
 				),
-				child: SafeArea(
-					child: Stack(
-						children: <Widget>[
-							const _CloseButton(),
-							Center(
-								child: ConstrainedBox(
-									constraints: const BoxConstraints(maxWidth: 720),
-									child: Padding(
-										padding: const EdgeInsets.symmetric(horizontal: 32),
-										child: Column(
-											mainAxisSize: MainAxisSize.min,
-											children: <Widget>[
-												const Text(
-													SetupStrings.rangeTitle,
-													style: TextStyle(
-														fontSize: 24,
-														fontWeight: FontWeight.bold,
-														color: Colors.white,
-													),
-												),
-												const SizedBox(height: 20),
-												tutorialWrap(
-													key: _tutorialRangeKey,
-													text: SetupStrings.rangeTutorial,
-													child: _PieceRangeRow(
-														min: _min,
-														max: _max,
-														absoluteMin: _absoluteMin,
-														absoluteMax: _absoluteMax,
-														divisions: _rangeDivisions,
-														onChanged: (RangeValues v) {
-															setState(() {
-																_min = v.start;
-																_max = v.end;
-															});
-															_persist();
-														},
-													),
-												),
-												const SizedBox(height: 20),
-												Row(
-													crossAxisAlignment: CrossAxisAlignment.center,
-													mainAxisAlignment: MainAxisAlignment.center,
-													children: <Widget>[
-														_OptionsCard(
-															showHint: _showHint,
-															rotation: _rotation,
-															screenLock: _screenLock,
-															showScreenLockOption: _showScreenLockOption,
-															onShowHintChanged: (bool v) {
-																_click();
-																setState(() => _showHint = v);
-																_persist();
-															},
-															onRotationChanged: (bool v) {
-																_click();
-																setState(() => _rotation = v);
-																_persist();
-															},
-															onScreenLockChanged: (bool v) {
-																_click();
-																setState(() => _screenLock = v);
-																_persist();
-															},
-															wrapShowHintRow: (Widget row) => tutorialWrap(
-																key: _tutorialHintKey,
-																text: SetupStrings.hintTutorial,
-																child: row,
-															),
-															wrapRotationRow: (Widget row) => tutorialWrap(
-																key: _tutorialRotationKey,
-																text: SetupStrings.rotationTutorial,
-																child: row,
-															),
-															wrapScreenLockRow: (Widget row) => tutorialWrap(
-																key: _tutorialScreenLockKey,
-																text: SetupStrings.screenLockTutorial,
-																child: row,
-															),
-														),
-														const SizedBox(width: 16),
-														// 兩層 Showcase 並存：外層教學流程（startShowCase 帶 [_tutorialCutModeKey]
-														// 時觸發）、內層「至少選一種」提示（_cutModeRequiredKey）。兩個 key 永遠
-														// 不會同時 active，套件靠 active key 找對應 widget，不會混淆。
-														tutorialWrap(
-															key: _tutorialCutModeKey,
-															text: SetupStrings.cutModeTutorial,
-															position: TooltipPosition.top,
-															child: TutorialShowcase(
-																builder: (_) => Showcase.withWidget(
-																	key: _cutModeRequiredKey,
-																	container: TutorialBubble(
-																		text: SetupStrings.cutModeRequired,
-																		onTap: _showcase.next,
-																	),
-																	tooltipPosition: TooltipPosition.top,
-																	targetBorderRadius:
-																			const BorderRadius.all(Radius.circular(12)),
-																	child: _CutModeCard(
-																		selected: _cutModes,
-																		onChanged: (Set<CutMode> sel) {
-																			_click();
-																			setState(() =>
-																					_cutModes = Set<CutMode>.from(sel));
-																			_persist();
-																		},
-																	),
-																),
-															),
-														),
-														const SizedBox(width: 16),
-														_StartButton(
-															onPressed: ClickSound.wrap(context, () {
-																// 切割模式必選一種；沒選就以 showcase 提示而非導頁。
-																if (_cutModes.isEmpty) {
-																	_showcase.startShowCase(
-																			<GlobalKey>[_cutModeRequiredKey]);
-																	return;
-																}
-																// 設定變更已即時存（_persist），這裡只需導頁。
-																Navigator.of(context).pushReplacementNamed(
-																	AppRoutes.puzzle,
-																	arguments: PuzzleArguments(
-																		minPieces: minInt,
-																		maxPieces: maxInt,
-																		showHint: _showHint,
-																		cutModes: _cutModes,
-																		rotationEnabled: _rotation,
-																		screenLockEnabled: _screenLock,
-																		bigKidMode: _bigKidMode,
-																	),
-																);
-															}),
-														),
-													],
-												),
-											],
-										),
-									),
-								),
-							),
-						],
-					),
-				),
-			),
-		);
-	}
-}
-
-/// 右上「返回首頁」X 按鈕。
-class _CloseButton extends StatelessWidget {
-	const _CloseButton();
-
-	@override
-	Widget build(BuildContext context) {
-		return Positioned(
-			top: 12,
-			right: 12,
-			child: IconButton.filled(
-				onPressed: ClickSound.wrap(
-					context,
-					() => Navigator.of(context).maybePop(),
-				),
-				icon: const Icon(Icons.close),
-				iconSize: 28,
-				style: IconButton.styleFrom(
-					backgroundColor: Colors.white.withValues(alpha: 0.9),
-					foregroundColor: AppColors.primary,
-				),
-			),
-		);
-	}
-}
-
-/// 左數字 — 滑桿 — 右數字 的片數範圍選擇列。
-class _PieceRangeRow extends StatelessWidget {
-	const _PieceRangeRow({
-		required this.min,
-		required this.max,
-		required this.absoluteMin,
-		required this.absoluteMax,
-		required this.divisions,
-		required this.onChanged,
-	});
-
-	final double min;
-	final double max;
-	final double absoluteMin;
-	final double absoluteMax;
-	final int divisions;
-	final ValueChanged<RangeValues> onChanged;
-
-	@override
-	Widget build(BuildContext context) {
-		final int minInt = min.round();
-		final int maxInt = max.round();
-		return Row(
-			children: <Widget>[
-				_PieceCountBadge(value: minInt),
-				Expanded(
-					child: SliderTheme(
-						data: SliderThemeData(
-							activeTrackColor: Colors.white,
-							inactiveTrackColor: Colors.white.withValues(alpha: 0.3),
-							thumbColor: Colors.white,
-							overlayColor: Colors.white.withValues(alpha: 0.2),
-							valueIndicatorColor: Colors.white,
-							valueIndicatorTextStyle: const TextStyle(
-								color: AppColors.primary,
-								fontWeight: FontWeight.bold,
-							),
-						),
-						child: RangeSlider(
-							min: absoluteMin,
-							max: absoluteMax,
-							divisions: divisions,
-							values: RangeValues(min, max),
-							labels: RangeLabels("$minInt", "$maxInt"),
-							onChanged: onChanged,
-						),
-					),
-				),
-				_PieceCountBadge(value: maxInt),
 			],
+			options: <Widget>[
+				_OptionsCard(
+					showHint: _showHint,
+					rotation: _rotation,
+					screenLock: _screenLock,
+					showScreenLockOption: _showScreenLockOption,
+					onShowHintChanged: (bool v) {
+						_click();
+						setState(() => _showHint = v);
+						_persist();
+					},
+					onRotationChanged: (bool v) {
+						_click();
+						setState(() => _rotation = v);
+						_persist();
+					},
+					onScreenLockChanged: (bool v) {
+						_click();
+						setState(() => _screenLock = v);
+						_persist();
+					},
+					wrapShowHintRow: (Widget row) => tutorialWrap(
+						key: _tutorialHintKey,
+						text: SetupStrings.hintTutorial,
+						child: row,
+					),
+					wrapRotationRow: (Widget row) => tutorialWrap(
+						key: _tutorialRotationKey,
+						text: SetupStrings.rotationTutorial,
+						child: row,
+					),
+					wrapScreenLockRow: (Widget row) => tutorialWrap(
+						key: _tutorialScreenLockKey,
+						text: SetupStrings.screenLockTutorial,
+						child: row,
+					),
+				),
+				// 兩層 Showcase 並存：外層教學流程（startShowCase 帶 [_tutorialCutModeKey]
+				// 時觸發）、內層「至少選一種」提示（_cutModeRequiredKey）。兩個 key 永遠
+				// 不會同時 active，套件靠 active key 找對應 widget，不會混淆。
+				tutorialWrap(
+					key: _tutorialCutModeKey,
+					text: SetupStrings.cutModeTutorial,
+					position: TooltipPosition.top,
+					child: TutorialShowcase(
+						builder: (_) => Showcase.withWidget(
+							key: _cutModeRequiredKey,
+							container: TutorialBubble(
+								text: SetupStrings.cutModeRequired,
+								onTap: _showcase.next,
+							),
+							tooltipPosition: TooltipPosition.top,
+							targetBorderRadius: const BorderRadius.all(Radius.circular(20)),
+							child: _CutModeCard(
+								selected: _cutModes,
+								onChanged: (Set<CutMode> sel) {
+									_click();
+									setState(() => _cutModes = Set<CutMode>.from(sel));
+									_persist();
+								},
+							),
+						),
+					),
+				),
+			],
+			startButton: SetupStartButton(
+				label: SetupStrings.startButton,
+				onPressed: ClickSound.wrap(context, () {
+					// 切割模式必選一種；沒選就以 showcase 提示而非導頁。
+					if (_cutModes.isEmpty) {
+						_showcase.startShowCase(<GlobalKey>[_cutModeRequiredKey]);
+						return;
+					}
+					// 設定變更已即時存（_persist），這裡只需導頁。
+					Navigator.of(context).pushReplacementNamed(
+						AppRoutes.puzzle,
+						arguments: PuzzleArguments(
+							minPieces: minInt,
+							maxPieces: maxInt,
+							showHint: _showHint,
+							cutModes: _cutModes,
+							rotationEnabled: _rotation,
+							screenLockEnabled: _screenLock,
+							bigKidMode: _bigKidMode,
+						),
+					);
+				}),
+			),
 		);
 	}
 }
@@ -449,48 +328,39 @@ class _OptionsCard extends StatelessWidget {
 	Widget build(BuildContext context) {
 		Widget wrap(Widget Function(Widget)? f, Widget child) =>
 				f == null ? child : f(child);
-		return Material(
-			color: Colors.white,
-			borderRadius: BorderRadius.circular(12),
-			child: Padding(
-				padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-				child: Column(
-					mainAxisSize: MainAxisSize.min,
-					crossAxisAlignment: CrossAxisAlignment.start,
-					children: <Widget>[
-						wrap(
-							wrapShowHintRow,
-							OptionCheckRow(
-								label: SetupStrings.showHintLabel,
-								value: showHint,
-								onChanged: onShowHintChanged,
-							),
-						),
-						wrap(
-							wrapRotationRow,
-							OptionCheckRow(
-								label: SetupStrings.rotationLabel,
-								value: rotation,
-								onChanged: onRotationChanged,
-							),
-						),
-						if (showScreenLockOption)
-							wrap(
-								wrapScreenLockRow,
-								OptionCheckRow(
-									label: SetupStrings.screenLockLabel,
-									value: screenLock,
-									onChanged: onScreenLockChanged,
-								),
-							),
-					],
+		return SetupOptionsCard(
+			children: <Widget>[
+				wrap(
+					wrapShowHintRow,
+					OptionCheckRow(
+						label: SetupStrings.showHintLabel,
+						value: showHint,
+						onChanged: onShowHintChanged,
+					),
 				),
-			),
+				wrap(
+					wrapRotationRow,
+					OptionCheckRow(
+						label: SetupStrings.rotationLabel,
+						value: rotation,
+						onChanged: onRotationChanged,
+					),
+				),
+				if (showScreenLockOption)
+					wrap(
+						wrapScreenLockRow,
+						OptionCheckRow(
+							label: SetupStrings.screenLockLabel,
+							value: screenLock,
+							onChanged: onScreenLockChanged,
+						),
+					),
+			],
 		);
 	}
 }
 
-/// 切割模式選擇白卡（方格 / 不規則，可複選）。
+/// 切割模式選擇卡（方格 / 不規則，可複選）。
 class _CutModeCard extends StatelessWidget {
 	const _CutModeCard({required this.selected, required this.onChanged});
 
@@ -499,86 +369,34 @@ class _CutModeCard extends StatelessWidget {
 
 	@override
 	Widget build(BuildContext context) {
-		return Material(
-			color: Colors.white,
-			borderRadius: BorderRadius.circular(12),
-			child: Padding(
-				padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-				child: SegmentedButton<CutMode>(
-					multiSelectionEnabled: true,
-					emptySelectionAllowed: true,
-					direction: Axis.vertical,
-					style: ButtonStyle(
-						shape: WidgetStateProperty.all(
-							RoundedRectangleBorder(
-								borderRadius: BorderRadius.circular(12),
-							),
-						),
+		return SetupCard(
+			padding: const EdgeInsets.all(10),
+			child: SegmentedButton<CutMode>(
+				multiSelectionEnabled: true,
+				emptySelectionAllowed: true,
+				direction: Axis.vertical,
+				style: ButtonStyle(
+					shape: WidgetStateProperty.all(
+						RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
 					),
-					segments: const <ButtonSegment<CutMode>>[
-						ButtonSegment<CutMode>(
-							value: CutMode.grid,
-							label: Text(SetupStrings.cutModeGrid),
-							icon: Icon(Icons.grid_view),
-						),
-						ButtonSegment<CutMode>(
-							value: CutMode.voronoi,
-							label: Text(SetupStrings.cutModeVoronoi),
-							icon: Icon(Icons.scatter_plot),
-						),
-					],
-					selected: selected,
-					onSelectionChanged: onChanged,
+					textStyle: const WidgetStatePropertyAll<TextStyle>(
+						TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+					),
 				),
-			),
-		);
-	}
-}
-
-/// 大「開始」按鈕。
-class _StartButton extends StatelessWidget {
-	const _StartButton({required this.onPressed});
-
-	final VoidCallback? onPressed;
-
-	@override
-	Widget build(BuildContext context) {
-		return ElevatedButton(
-			onPressed: onPressed,
-			style: ElevatedButton.styleFrom(
-				backgroundColor: Colors.white,
-				foregroundColor: AppColors.primary,
-				padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
-				shape: RoundedRectangleBorder(
-					borderRadius: BorderRadius.circular(28),
-				),
-				elevation: 6,
-			),
-			child: const Text(
-				SetupStrings.startButton,
-				style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-			),
-		);
-	}
-}
-
-class _PieceCountBadge extends StatelessWidget {
-	const _PieceCountBadge({required this.value});
-
-	final int value;
-
-	@override
-	Widget build(BuildContext context) {
-		return SizedBox(
-			width: 56,
-			child: Text(
-				"$value",
-				textAlign: TextAlign.center,
-				style: const TextStyle(
-					fontSize: 32,
-					fontWeight: FontWeight.bold,
-					color: Colors.white,
-				),
+				segments: const <ButtonSegment<CutMode>>[
+					ButtonSegment<CutMode>(
+						value: CutMode.grid,
+						label: Text(SetupStrings.cutModeGrid),
+						icon: Icon(Icons.grid_view_rounded),
+					),
+					ButtonSegment<CutMode>(
+						value: CutMode.voronoi,
+						label: Text(SetupStrings.cutModeVoronoi),
+						icon: Icon(Icons.scatter_plot_rounded),
+					),
+				],
+				selected: selected,
+				onSelectionChanged: onChanged,
 			),
 		);
 	}

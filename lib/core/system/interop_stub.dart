@@ -15,11 +15,15 @@ void setPortraitAllowedImpl(bool allowed) {}
 
 void dispatchFontsReadyEventImpl() {}
 
+void dispatchHomeReadyEventImpl() {}
+
 void installNoHistoryUrlStrategyImpl() {}
 
 String? pwaInstallHintImpl() => null;
 
 ({int n, int seed})? readDebugLevelQueryImpl() => null;
+
+int? webScreenAngleImpl() => null;
 
 void openExternalUrlImpl(String url) {
 	// fire-and-forget；失敗一律靜默吞掉（外連跳轉不該影響家長頁本身）

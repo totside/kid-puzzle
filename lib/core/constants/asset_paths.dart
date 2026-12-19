@@ -33,6 +33,12 @@ class AssetPaths {
 		return paths;
 	}
 
+	// 模式圖示（首頁卡片、設定頁標題共用）
+	static const String modeInsetIcon = "assets/images/ui/mode_inset.png";
+	static const String modePuzzleIcon = "assets/images/ui/mode_puzzle.png";
+	static const String modeMemoryIcon = "assets/images/ui/mode_memory.png";
+	static const String modeCountingIcon = "assets/images/ui/mode_counting.png";
+
 	// 音效檔
 	static const String sfxClick = "assets/audio/click.mp3";
 	static const String sfxPickup = "assets/audio/pickup.mp3";

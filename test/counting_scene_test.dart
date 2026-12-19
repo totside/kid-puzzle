@@ -2,11 +2,43 @@ import "dart:math";
 
 import "package:flutter_test/flutter_test.dart";
 import "package:kid_puzzle/features/counting/domain/camera_fit.dart";
+import "package:kid_puzzle/features/counting/domain/ground_shape.dart";
 import "package:kid_puzzle/features/counting/domain/tap_vote.dart";
 import "package:kid_puzzle/features/counting/domain/wander.dart";
 import "package:vector_math/vector_math.dart";
 
 void main() {
+	const GroundShape ground = GroundShape(halfLength: 5.8, halfWidth: 3.2, cornerRadius: 1.6);
+	final GroundShape spotArea = ground.inset(1.3);
+
+	group("GroundShape", () {
+		test("內外判定與有號距離", () {
+			expect(ground.contains(Vector2.zero()), isTrue);
+			expect(ground.signedDistance(Vector2(5.8, 0)), closeTo(0, 1e-5));
+			expect(ground.signedDistance(Vector2(0, -3.2)), closeTo(0, 1e-5));
+			expect(ground.signedDistance(Vector2(0, 4.2)), closeTo(1, 1e-5));
+			// 圓角：角落的方框頂點在外面
+			expect(ground.contains(Vector2(5.7, 3.1)), isFalse);
+			expect(ground.inset(1).signedDistance(Vector2(4.8, 0)), closeTo(0, 1e-5));
+		});
+
+		test("邊緣頂點都在邊上、法向量朝外", () {
+			for (final ({Vector2 point, Vector2 normal}) v in ground.outlineWithNormals()) {
+				expect(ground.signedDistance(v.point), closeTo(0, 1e-5));
+				expect(ground.contains(v.point + v.normal * 0.01), isFalse);
+				expect(ground.contains(v.point - v.normal * 0.01), isTrue);
+			}
+		});
+
+		test("隨機點都在範圍內、縮放後面積等比", () {
+			final Random rnd = Random(3);
+			for (int i = 0; i < 500; i++) {
+				expect(ground.contains(ground.randomPoint(rnd)), isTrue);
+			}
+			expect(ground.scaled(2).area, closeTo(ground.area * 4, 1e-6));
+		});
+	});
+
 	group("wrapAngle", () {
 		test("包到 (-π, π]", () {
 			for (final double a in <double>[-10, -pi, -1, 0, 1, pi, 4, 10, 100]) {
@@ -20,12 +52,12 @@ void main() {
 	});
 
 	group("pickSpots", () {
-		test("數量正確、在圓內、彼此距離足夠", () {
+		test("數量正確、在範圍內、彼此距離足夠", () {
 			for (int seed = 0; seed < 50; seed++) {
-				final List<Vector2> pts = pickSpots(7, Random(seed), radius: 3.5, spacing: 2.4);
+				final List<Vector2> pts = pickSpots(7, Random(seed), area: spotArea, spacing: 2.4);
 				expect(pts.length, 7);
 				for (int i = 0; i < pts.length; i++) {
-					expect(pts[i].length, lessThanOrEqualTo(3.5 + 1e-9));
+					expect(spotArea.contains(pts[i]), isTrue);
 					for (int j = i + 1; j < pts.length; j++) {
 						expect(pts[i].distanceTo(pts[j]), greaterThanOrEqualTo(2.4 - 1e-9));
 					}
@@ -34,7 +66,7 @@ void main() {
 		});
 
 		test("擠不下時放寬距離，不會卡住", () {
-			final List<Vector2> pts = pickSpots(30, Random(1), radius: 3.5, spacing: 2.4);
+			final List<Vector2> pts = pickSpots(30, Random(1), area: spotArea, spacing: 2.4);
 			expect(pts.length, 30);
 		});
 	});
@@ -42,7 +74,7 @@ void main() {
 	group("WanderField", () {
 		WanderField makeField(int seed) {
 			final Random rnd = Random(seed);
-			final List<Vector2> spots = pickSpots(7, rnd, radius: 3.5, spacing: 2.4);
+			final List<Vector2> spots = pickSpots(7, rnd, area: spotArea, spacing: 2.4);
 			return WanderField(
 				agents: <WanderAgent>[
 					for (final Vector2 p in spots)
@@ -56,7 +88,7 @@ void main() {
 							timer: rnd.nextDouble() * 2,
 						),
 				],
-				bound: 3.9,
+				bound: ground.inset(0.9),
 				random: rnd,
 			);
 		}
@@ -71,7 +103,7 @@ void main() {
 					for (int i = 0; i < f.agents.length; i++) {
 						final WanderAgent a = f.agents[i];
 						// 一小步可能剛好跨出邊界一點點才被擋下；只允許極小的誤差
-						expect(a.pos.length, lessThanOrEqualTo(f.bound + 0.05));
+						expect(f.bound.signedDistance(a.pos), lessThanOrEqualTo(0.05));
 						expect(a.walkWeight, inInclusiveRange(0, 1));
 						for (int j = i + 1; j < f.agents.length; j++) {
 							final WanderAgent b = f.agents[j];
@@ -91,50 +123,56 @@ void main() {
 	});
 
 	group("fitCamera", () {
-		bool inView(CameraFit fit, double pitch, double fov, double aspect, Vector3 p) {
-			final Vector3 dir = cameraDirOf(pitch).normalized();
-			final Vector3 forward = -dir;
+		bool inView(CameraFit fit, double fov, double aspect, Vector3 p) {
+			final Vector3 forward = -fit.direction;
 			final Vector3 right = Vector3(0, 1, 0).cross(forward)..normalize();
 			final Vector3 up = forward.cross(right)..normalize();
-			final Vector3 v = p - fit.eye(pitch);
+			final Vector3 v = p - fit.eye;
 			final double z = v.dot(forward);
 			final double tanY = tan(fov * degrees2Radians / 2);
 			return z > 0 && v.dot(right).abs() <= tanY * aspect * z + 1e-6 && v.dot(up).abs() <= tanY * z + 1e-6;
 		}
 
-		for (final double aspect in <double>[1.3, 16 / 9, 2.2]) {
-			test("長寬比 $aspect：地面圓周與頭頂都在畫面內", () {
-				final CameraFit fit = fitCamera(
-					pitchDeg: 20,
-					fovDeg: 15,
-					aspect: aspect,
-					groundRadius: 4.8,
-					topRadius: 4.4,
-					maxHeight: 2.6,
-					baseTarget: Vector3(0, 0.4, 0),
-				);
-				expect(fit.distance.isFinite, isTrue);
-				expect(fit.near, greaterThan(0));
-				expect(fit.far, greaterThan(fit.near));
-				for (int i = 0; i < 36; i++) {
-					final double a = 2 * pi * i / 36;
-					expect(inView(fit, 20, 15, aspect, Vector3(cos(a) * 4.8, 0, sin(a) * 4.8)), isTrue);
-					expect(inView(fit, 20, 15, aspect, Vector3(cos(a) * 4.4, 2.6, sin(a) * 4.4)), isTrue);
+		CameraFit fit(double pitch, double yaw, double aspect) => fitCamera(
+			pitchDeg: pitch,
+			yawDeg: yaw,
+			fovDeg: 15,
+			aspect: aspect,
+			ground: ground,
+			top: ground.inset(0.4),
+			maxHeight: 2.6,
+			baseTarget: Vector3(0, 0.4, 0),
+		);
+
+		for (final (double pitch, double yaw, double aspect) c in <(double, double, double)>[
+			(20, 0, 1.3),
+			(20, 0, 16 / 9),
+			(20, 180, 2.2),
+			(35, 90, 9 / 16),
+			(35, -90, 1 / 2.2),
+		]) {
+			test("俯角 ${c.$1}、轉 ${c.$2}°、長寬比 ${c.$3.toStringAsFixed(2)}：地面與頭頂都在畫面內", () {
+				final CameraFit f = fit(c.$1, c.$2, c.$3);
+				expect(f.distance.isFinite, isTrue);
+				expect(f.near, greaterThan(0));
+				expect(f.far, greaterThan(f.near));
+				for (final Vector2 p in ground.outline()) {
+					expect(inView(f, 15, c.$3, Vector3(p.x, 0, p.y)), isTrue);
+				}
+				for (final Vector2 p in ground.inset(0.4).outline()) {
+					expect(inView(f, 15, c.$3, Vector3(p.x, 2.6, p.y)), isTrue);
 				}
 			});
 		}
 
+		test("轉 90°：攝影機在 +X 那一側", () {
+			final CameraFit f = fit(35, 90, 9 / 16);
+			expect(f.eye.x, greaterThan(10));
+			expect(f.eye.z.abs(), lessThan(1e-6));
+		});
+
 		test("畫面越寬，攝影機不會越遠", () {
-			double dist(double aspect) => fitCamera(
-				pitchDeg: 20,
-				fovDeg: 15,
-				aspect: aspect,
-				groundRadius: 4.8,
-				topRadius: 4.4,
-				maxHeight: 2.6,
-				baseTarget: Vector3(0, 0.4, 0),
-			).distance;
-			expect(dist(2.0), lessThanOrEqualTo(dist(1.3) + 1e-6));
+			expect(fit(20, 0, 2.0).distance, lessThanOrEqualTo(fit(20, 0, 1.3).distance + 1e-6));
 		});
 	});
 

@@ -124,6 +124,13 @@ void dispatchFontsReadyEventImpl() {
 	} catch (_) {}
 }
 
+/// Dispatch `flutter-home-ready` 到 window（首頁圖片都解碼好了）。
+void dispatchHomeReadyEventImpl() {
+	try {
+		web.window.dispatchEvent(web.Event("flutter-home-ready"));
+	} catch (_) {}
+}
+
 // ===== No-history UrlStrategy =====
 
 /// 安裝「永遠不堆 history」的 UrlStrategy。
@@ -220,6 +227,18 @@ extension type _NavStandalone(JSObject _) implements JSObject {
 /// 在新分頁開啟外部 URL（給「請作者喝咖啡」等外連按鈕用）。
 ///
 /// `noopener` 確保新分頁無法回頭操作 opener、`noreferrer` 不送 Referer。
+int? webScreenAngleImpl() {
+	try {
+		return web.window.screen.orientation.angle % 360;
+	} catch (_) {}
+	// iOS 16.4 以前的 Safari 沒有 screen.orientation，退回舊的 window.orientation（-90 / 0 / 90 / 180）
+	try {
+		final JSAny? v = web.window.getProperty("orientation".toJS);
+		if (v.isA<JSNumber>()) return ((v! as JSNumber).toDartInt % 360 + 360) % 360;
+	} catch (_) {}
+	return null;
+}
+
 void openExternalUrlImpl(String url) {
 	web.window.open(url, "_blank", "noopener,noreferrer");
 }

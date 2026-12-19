@@ -91,6 +91,12 @@ class _CenteredBubbleWrapper extends StatelessWidget {
 		// 顯示時的快照，切換全螢幕後仍是舊尺寸（見 [TutorialShowcase]）。
 		final ui.FlutterView view = View.of(context);
 		final double screenHeight = view.physicalSize.height / view.devicePixelRatio;
+		// 直向手機比 [_bubbleWidth] 窄：氣泡縮到畫面寬度內，圖示也跟著縮小
+		final double screenWidth = view.physicalSize.width / view.devicePixelRatio;
+		final double bubbleWidth = (screenWidth - 32).clamp(240, _bubbleWidth).toDouble();
+		final bool narrow = bubbleWidth < 420;
+		final double iconSize = narrow ? 56 : _iconSize;
+		final double iconGap = narrow ? 14 : _iconGap;
 		// 用 SizedBox 撐成全螢幕高度、OverflowBox 讓氣泡依內容決定高度、
 		// 預設居中對齊 → 氣泡視覺位置直接落在畫面正中央。好處：paint 位置 =
 		// hit-test 位置 = MouseRegion hover 區，桌機 click 與 cursor 行為完全一致；
@@ -108,7 +114,7 @@ class _CenteredBubbleWrapper extends StatelessWidget {
 				height: screenHeight,
 				child: OverflowBox(
 					minWidth: 0,
-					maxWidth: _bubbleWidth,
+					maxWidth: bubbleWidth,
 					minHeight: 0,
 					maxHeight: screenHeight,
 					child: TutorialBubble(
@@ -117,15 +123,15 @@ class _CenteredBubbleWrapper extends StatelessWidget {
 							borderRadius: BorderRadius.circular(12),
 							child: Image.asset(
 								"assets/images/ui/app_icon.png",
-								width: _iconSize,
-								height: _iconSize,
+								width: iconSize,
+								height: iconSize,
 								fit: BoxFit.cover,
 							),
 						),
-						leadingWidth: _iconSize,
-						leadingGap: _iconGap,
-						width: _bubbleWidth,
-						padding: _bubblePadding,
+						leadingWidth: iconSize,
+						leadingGap: iconGap,
+						width: bubbleWidth,
+						padding: narrow ? const EdgeInsets.symmetric(horizontal: 18, vertical: 16) : _bubblePadding,
 						textStyle: _bubbleTextStyle,
 						textAlign: TextAlign.left,
 						borderRadius: 16,

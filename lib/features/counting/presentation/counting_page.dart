@@ -17,6 +17,7 @@ import "../../../core/sprites/sprite_manifest.dart";
 import "../../../core/sprites/sprite_registry.dart";
 import "../../../core/storage/settings_repository.dart";
 import "../../../core/system/interop.dart" as interop;
+import "../../../core/system/screen_rotation.dart";
 import "../../../shared/widgets/centered_showcase_bubble.dart";
 import "../../../shared/widgets/font_ready_signal.dart";
 import "../../../shared/widgets/loading_spinner_overlay.dart";
@@ -24,13 +25,16 @@ import "../../puzzle/presentation/widgets/level_complete_overlay.dart";
 import "../../shared/board_close_button.dart";
 import "../../shared/cooldown_picker.dart";
 import "../../shared/screen_lock_option.dart";
+import "../../shared/screen_turns.dart";
 import "../domain/adaptive_quality.dart";
 import "../domain/camera_fit.dart";
 import "../domain/counting_round.dart";
 import "../domain/counting_species.dart";
+import "../domain/ground_shape.dart";
 import "../domain/occlusion.dart";
 import "../domain/tap_vote.dart";
 import "../domain/wander.dart";
+import "render/ground_mesh.dart";
 import "render/ink_outline_pass.dart";
 import "render/toon_materials.dart";
 import "counting_voice_loader.dart";
@@ -72,17 +76,28 @@ class CountingArguments {
 
 /// 俯瞰角度與垂直視角（度）。視角窄、眼睛退得遠，遠近差異小。
 const double _pitchDeg = 20.0;
+
+/// 直向畫面的俯角。直向時攝影機繞到地面長邊的一端（見 [_groundShape]），地面在畫面上是
+/// 「縱深」方向，俯角稍大：畫面高度用得多一點，前後排的動物也比較不會互相擋住。
+const double _portraitPitchDeg = 35.0;
+
+/// 依畫面長寬比選俯角（直向 = 寬 / 高 < 1）。
+double _pitchFor(double aspect) => aspect < 1 ? _portraitPitchDeg : _pitchDeg;
 const double _fovDeg = 15.0;
 
-/// 圓形地面的半徑（[_worldScaleFor] = 1 時）；動物中心離邊緣至少 [_boundMargin]（預留身長），
-/// 頭再往外伸 [_headReach]；散布點離邊緣 [_spotMargin] 以上、彼此距離 [_spotSpacing] 以上。
-/// 預留量不隨地面縮放。
-const double _groundRadius = 4.8;
+/// 地面（[_worldScaleFor] = 1 時）：圓角長方形，長邊沿 x 軸，面積跟原本半徑 4.8 的圓形差不多。
+/// 橫向時長邊左右擺；直向時整個場景跟著手機轉 90°（攝影機繞到長邊的一端），長邊變成上下方向，
+/// 畫面寬度只要容納短邊，動物不會像圓形地面那樣縮成一半。長短邊比例 1.8 是兩個方向動物大小的折衷
+/// （橫向約為圓形地面時的 1.0 倍、直向 0.83 倍；圓形地面直向只有 0.6 倍）。
+///
+/// 動物中心離邊緣至少 [_boundMargin]（預留身長），頭再往外伸 [_headReach]；散布點離邊緣
+/// [_spotMargin] 以上、彼此距離 [_spotSpacing] 以上。預留量不隨地面縮放。
+const GroundShape _groundShape = GroundShape(halfLength: 5.8, halfWidth: 3.2, cornerRadius: 1.6);
 
 /// 地面多大時剛好容納幾隻（縮放 1）。
 const int _animalsPerUnitWorld = 6;
 
-/// 地面半徑的縮放：動物多時地面面積跟數量成正比（每隻的活動空間不變），攝影機
+/// 地面的縮放：動物多時地面面積跟數量成正比（每隻的活動空間不變），攝影機
 /// 等比例拉遠，整個畫面看起來是縮小的同一種密度。
 double _worldScaleFor(int animals) => max(1.0, sqrt(animals / _animalsPerUnitWorld));
 const double _boundMargin = 0.9;
@@ -281,24 +296,31 @@ class _CountingStageState extends State<_CountingStage> {
 			AdaptiveQuality(maxLevel: _qualityLevels.length - 1, level: _sessionQuality)..restart();
 
 	late final PerspectiveCamera _camera = PerspectiveCamera(
-		position: _camTarget + cameraDirOf(_pitchDeg) * 12.6,
+		position: _camTarget + cameraDirOf(_pitchDeg) * 22.6,
 		target: _camTarget.clone(),
 		fovRadiansY: _fovDeg * vm.degrees2Radians,
 	);
 
-	/// 上次取景用的畫面長寬比（null = 還沒取景）。
+	/// 上次取景用的畫面長寬比（null = 還沒取景）與場景轉了幾個 90°。
 	double? _fitAspect;
+	int _fitTurns = 0;
 	CameraFit? _fit;
+
+	/// 手機轉向：整個場景跟著轉（攝影機繞垂直軸轉 90°），動物在地面上的位置不變。
+	final ScreenTurnTracker _turns = ScreenTurnTracker();
 
 	InkOutlinePass? _inkPass;
 	late final PreprocessedMaterial _groundMat;
 
-	/// 地面與接影平面（半徑 1，依這一關的地面大小縮放）。
+	/// 地面與接影平面（[_groundShape]，依這一關的地面大小縮放）。
 	late final Node _ground;
 	late final Node _catcher;
 
-	/// 這一關的地面半徑（[_worldScaleFor]）。
-	double _radius = _groundRadius;
+	/// 這一關的地面縮放（[_worldScaleFor]）。
+	double _worldScale = 1;
+
+	/// 這一關的地面範圍。
+	GroundShape get _shape => _groundShape.scaled(_worldScale);
 	bool _sceneReady = false;
 	String? _error;
 
@@ -328,6 +350,7 @@ class _CountingStageState extends State<_CountingStage> {
 	@override
 	void initState() {
 		super.initState();
+		ScreenRotation.changes.addListener(_onRotationReported);
 		_showcase = ShowcaseView.register(
 			scope: _tutorialScreen,
 			disableMovingAnimation: true,
@@ -338,10 +361,16 @@ class _CountingStageState extends State<_CountingStage> {
 
 	@override
 	void dispose() {
+		ScreenRotation.changes.removeListener(_onRotationReported);
 		_showcase.unregister();
 		// 解除 app pinning；非 Android / 未啟用都 no-op
 		disableScreenLockGuard();
 		super.dispose();
+	}
+
+	/// Android 的轉向角度晚於新尺寸送到：修正場景轉的方向。
+	void _onRotationReported() {
+		if (_turns.correct(_turns.lastAngle, ScreenRotation.current) && mounted) setState(() {});
 	}
 
 	Future<void> _maybeStartTutorial() async {
@@ -446,7 +475,7 @@ class _CountingStageState extends State<_CountingStage> {
 	/// unlit，不受光照影響。
 	void _buildGround() {
 		_ground = Node(
-			mesh: Mesh(CylinderGeometry(bottomRadius: 1, topRadius: 1, height: 0.05, radialSegments: 128), _groundMat),
+			mesh: Mesh(groundSlabGeometry(_groundShape), _groundMat),
 		)
 			..position = vm.Vector3(0, -0.03, 0)
 			..raycastable = false
@@ -455,22 +484,22 @@ class _CountingStageState extends State<_CountingStage> {
 		// 接影平面比地面頂端（y = -0.005）略高，只畫出被遮住的部分
 		final ShadowCatcherMaterial catcher =
 				ShadowCatcherMaterial(shadowColor: const Color(0xFF1F3319), aoStrength: 0)..shadowIntensity = _shadowOpacity;
-		_catcher = Node(mesh: Mesh(DiscGeometry(radius: 1, segments: 128), catcher))
+		_catcher = Node(mesh: Mesh(groundPlaneGeometry(_groundShape), catcher))
 			..position = vm.Vector3(0, 0.001, 0)
 			..raycastable = false
 			..shadowCastingMode = ShadowCastingMode.off;
 		_scene.add(_catcher);
 		_scene.directionalLight = DirectionalLight(direction: _lightDirection, castsShadow: true, shadowMaxDistance: 150);
-		_setRadius(_groundRadius);
+		_setWorldScale(1);
 	}
 
 	/// 改地面大小（換關時依動物數），並重新取景。
-	void _setRadius(double r) {
-		_radius = r;
-		_ground.scale = vm.Vector3(r, 1, r);
-		_catcher.scale = vm.Vector3(r, 1, r);
+	void _setWorldScale(double s) {
+		_worldScale = s;
+		_ground.scale = vm.Vector3(s, 1, s);
+		_catcher.scale = vm.Vector3(s, 1, s);
 		final double? aspect = _fitAspect;
-		if (aspect != null) _refit(aspect);
+		if (aspect != null) _refit(aspect, _fitTurns);
 	}
 
 	/// 載入（或換）一關：抽題目、載入還沒用過的模型、把動物散布在地面上。
@@ -501,13 +530,13 @@ class _CountingStageState extends State<_CountingStage> {
 		}
 		_animals.clear();
 		_nodeOwner.clear();
-		_setRadius(_groundRadius * _worldScaleFor(roster.total));
+		_setWorldScale(_worldScaleFor(roster.total));
 		for (final _SpawnPlan p in _planLayout(roster)) {
 			_animals.add(_spawn(_animals.length, p));
 		}
 		_field = WanderField(
 			agents: <WanderAgent>[for (final _Animal a in _animals) a.agent],
-			bound: _radius - _boundMargin,
+			bound: _shape.inset(_boundMargin),
 			random: _random,
 		);
 		if (!mounted) return;
@@ -555,14 +584,14 @@ class _CountingStageState extends State<_CountingStage> {
 				for (int i = 0; i < count; i++) s,
 		];
 		// 第一關可能還沒排版過：先用常見的長寬比取景（之後畫面量到實際比例會再取景）
-		if (_fitAspect == null) _refit(16 / 9);
+		if (_fitAspect == null) _refit(16 / 9, 0);
 		List<vm.Vector2> spots = const <vm.Vector2>[];
 		List<_SpawnPlan>? best;
 		double bestScore = -1;
 		int attempt = 0;
 		for (; attempt < _layoutAttempts; attempt++) {
 			if (attempt % _layoutRespotEvery == 0) {
-				spots = pickSpots(kinds.length, _random, radius: _radius - _spotMargin, spacing: _spotSpacing);
+				spots = pickSpots(kinds.length, _random, area: _shape.inset(_spotMargin), spacing: _spotSpacing);
 			}
 			final List<vm.Vector2> order = List<vm.Vector2>.of(spots)..shuffle(_random);
 			final List<_SpawnPlan> plans = <_SpawnPlan>[
@@ -680,22 +709,27 @@ class _CountingStageState extends State<_CountingStage> {
 		a.idleClip.weight = 1 - a.agent.walkWeight;
 	}
 
-	/// 依畫面長寬比重新取景。
-	void _refit(double aspect) {
+	/// 依畫面長寬比與場景轉了幾個 90°（[turns]，見 [ScreenTurnTracker]）重新取景。
+	/// 每 +1（手機逆時針轉）攝影機繞到 +X 那一側：橫向時畫面右邊的動物轉到直向的畫面上方，
+	/// 停在手機實體上原本的那一端。
+	void _refit(double aspect, int turns) {
 		_fitAspect = aspect;
+		_fitTurns = turns;
+		final GroundShape shape = _shape;
 		final CameraFit fit = fitCamera(
-			pitchDeg: _pitchDeg,
+			pitchDeg: _pitchFor(aspect),
+			yawDeg: turns * 90.0,
 			fovDeg: _fovDeg,
 			aspect: aspect,
-			groundRadius: _radius,
-			topRadius: _radius - _boundMargin + _headReach,
+			ground: shape,
+			top: shape.inset(_boundMargin - _headReach),
 			maxHeight: _maxAnimalHeight,
 			baseTarget: _camTarget,
 		);
 		_fit = fit;
 		_camera
 			..target = fit.target.clone()
-			..position = fit.eye(_pitchDeg)
+			..position = fit.eye
 			..fovNear = fit.near;
 		if (_sceneReady) _applyCameraParams();
 	}
@@ -910,10 +944,15 @@ class _CountingStageState extends State<_CountingStage> {
 		return LayoutBuilder(
 			builder: (BuildContext context, BoxConstraints c) {
 				final Size size = Size(c.maxWidth, c.maxHeight);
+				// 直向畫面窄，題目會碰到右上角的關閉按鈕（top 12、高 56）：移到按鈕下方，
+				// 場景跟著往下移題目移動距離的一半（尺寸不變，只是整塊往下平移）
+				final double messageTop = size.width < size.height ? 96 : 16;
+				final double sceneShift = (messageTop - 16) / 2;
 				if (size.height > 0) {
 					final double aspect = size.width / size.height;
+					final int turns = _turns.update(size);
 					final double? fitted = _fitAspect;
-					if (fitted == null || (aspect - fitted).abs() > 1e-3) _refit(aspect);
+					if (fitted == null || (aspect - fitted).abs() > 1e-3 || turns != _fitTurns) _refit(aspect, turns);
 				}
 				return Stack(
 					children: <Widget>[
@@ -921,9 +960,9 @@ class _CountingStageState extends State<_CountingStage> {
 						// 不會被標題擋住。標題不需要點擊，點擊一律由上層的場景接
 						if (!_loading && round != null)
 							Positioned(
-								top: 16,
-								left: 0,
-								right: 0,
+								top: messageTop,
+								left: 16,
+								right: 16,
 								child: Center(
 									child: Container(
 										padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -931,9 +970,15 @@ class _CountingStageState extends State<_CountingStage> {
 											color: Colors.white.withValues(alpha: 0.9),
 											borderRadius: BorderRadius.circular(24),
 										),
-										child: Text(
-											_message,
-											style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFF6D4C41)),
+										// 一律一行：畫面放不下時整行等比例縮小（不換行）
+										child: FittedBox(
+											fit: BoxFit.scaleDown,
+											child: Text(
+												_message,
+												maxLines: 1,
+												softWrap: false,
+												style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFF6D4C41)),
+											),
 										),
 									),
 								),
@@ -941,7 +986,11 @@ class _CountingStageState extends State<_CountingStage> {
 						if (_error != null)
 							Center(child: Text("${CountingStrings.loadFailed}：$_error"))
 						else if (_sceneReady)
-							Positioned.fill(
+							Positioned(
+								left: 0,
+								right: 0,
+								top: sceneShift,
+								bottom: -sceneShift,
 								// 用 Listener 每個指頭各自判斷（不用 GestureDetector：手勢辨識一次只追
 								// 一個指頭，幼兒另一隻手碰到螢幕時點擊會被取消；而且要放開才算）
 								child: Listener(

@@ -5,7 +5,7 @@ import "package:provider/provider.dart";
 import "package:showcaseview/showcaseview.dart";
 
 import "../../../core/analytics/analytics_service.dart";
-import "../../../core/constants/app_colors.dart";
+import "../../../core/constants/asset_paths.dart";
 import "../../../core/constants/ui_strings.dart";
 import "../../../core/routing/app_router.dart";
 import "../../../core/storage/settings_repository.dart";
@@ -14,6 +14,7 @@ import "../../../shared/widgets/font_ready_signal.dart";
 import "../../../shared/widgets/tutorial_bubble.dart";
 import "../../../shared/widgets/tutorial_showcase.dart";
 import "../../shared/screen_lock_option.dart";
+import "../../shared/setup_layout.dart";
 
 /// 記憶遊戲設定頁：選每關配對組數範圍（2~10 組，即 4~20 張卡）。
 class MemoryGameSetupPage extends StatefulWidget {
@@ -84,7 +85,7 @@ class _MemoryGameSetupPageState extends State<MemoryGameSetupPage> {
 			builder: (_) => Showcase.withWidget(
 				key: key,
 				container: TutorialBubble(text: text, onTap: _showcase.next),
-				targetBorderRadius: const BorderRadius.all(Radius.circular(8)),
+				targetBorderRadius: const BorderRadius.all(Radius.circular(20)),
 				child: child,
 			),
 		);
@@ -127,171 +128,60 @@ class _MemoryGameSetupPageState extends State<MemoryGameSetupPage> {
 	Widget build(BuildContext context) {
 		final int minInt = _min.round();
 		final int maxInt = _max.round();
-		return Scaffold(
-			body: Container(
-				decoration: const BoxDecoration(
-					gradient: LinearGradient(
-						begin: Alignment.topLeft,
-						end: Alignment.bottomRight,
-						colors: <Color>[AppColors.primary, AppColors.accent],
+		return SetupScaffold(
+			title: HomeStrings.startMemoryGame,
+			iconAsset: AssetPaths.modeMemoryIcon,
+			ranges: <Widget>[
+				_tutorialWrap(
+					key: _tutorialRangeKey,
+					text: MemoryStrings.rangeTutorial,
+					child: SetupRangeCard(
+						title: MemoryStrings.rangeTitle,
+						min: _absoluteMin.toDouble(),
+						max: _absoluteMax.toDouble(),
+						divisions: _absoluteMax - _absoluteMin,
+						values: RangeValues(_min, _max),
+						onChanged: (RangeValues v) {
+							setState(() {
+								_min = v.start;
+								_max = v.end;
+							});
+							_persist();
+						},
 					),
 				),
-				child: SafeArea(
-					child: Stack(
+			],
+			options: <Widget>[
+				if (showScreenLockOption)
+					SetupOptionsCard(
 						children: <Widget>[
-							const _CloseButton(),
-							Center(
-								child: ConstrainedBox(
-									constraints: const BoxConstraints(maxWidth: 720),
-									child: Padding(
-										padding: const EdgeInsets.symmetric(horizontal: 32),
-										child: Column(
-											mainAxisSize: MainAxisSize.min,
-											children: <Widget>[
-												const Text(
-													MemoryStrings.rangeTitle,
-													style: TextStyle(
-														fontSize: 24,
-														fontWeight: FontWeight.bold,
-														color: Colors.white,
-													),
-												),
-												const SizedBox(height: 20),
-												_tutorialWrap(
-													key: _tutorialRangeKey,
-													text: MemoryStrings.rangeTutorial,
-													child: Row(
-														children: <Widget>[
-															_CountBadge(value: minInt),
-															Expanded(
-																child: SliderTheme(
-																	data: SliderThemeData(
-																		activeTrackColor: Colors.white,
-																		inactiveTrackColor:
-																				Colors.white.withValues(alpha: 0.3),
-																		thumbColor: Colors.white,
-																		overlayColor:
-																				Colors.white.withValues(alpha: 0.2),
-																		valueIndicatorColor: Colors.white,
-																		valueIndicatorTextStyle: const TextStyle(
-																			color: AppColors.primary,
-																			fontWeight: FontWeight.bold,
-																		),
-																	),
-																	child: RangeSlider(
-																		min: _absoluteMin.toDouble(),
-																		max: _absoluteMax.toDouble(),
-																		divisions: _absoluteMax - _absoluteMin,
-																		values: RangeValues(_min, _max),
-																		labels: RangeLabels("$minInt", "$maxInt"),
-																		onChanged: (RangeValues v) {
-																			setState(() {
-																				_min = v.start;
-																				_max = v.end;
-																			});
-																			_persist();
-																		},
-																	),
-																),
-															),
-															_CountBadge(value: maxInt),
-														],
-													),
-												),
-												const SizedBox(height: 32),
-												Row(
-													mainAxisAlignment: MainAxisAlignment.center,
-													children: <Widget>[
-														if (showScreenLockOption) ...<Widget>[
-															_tutorialWrap(
-																key: _tutorialScreenLockKey,
-																text: MemoryStrings.screenLockTutorial,
-																child: Material(
-																	color: Colors.white,
-																	borderRadius: BorderRadius.circular(12),
-																	child: Padding(
-																		padding: const EdgeInsets.symmetric(
-																			horizontal: 8,
-																			vertical: 4,
-																		),
-																		child: OptionCheckRow(
-																			label: MemoryStrings.screenLockLabel,
-																			value: _screenLock,
-																			onChanged: (bool v) {
-																				setState(() => _screenLock = v);
-																				_persistScreenLock();
-																			},
-																		),
-																	),
-																),
-															),
-															const SizedBox(width: 20),
-														],
-														ElevatedButton(
-															onPressed: ClickSound.wrap(context, () {
-																Navigator.of(context).pushReplacementNamed(
-																	AppRoutes.memoryGame,
-																	arguments: MemoryGameArguments(
-																		minPairs: minInt,
-																		maxPairs: maxInt,
-																		screenLockEnabled: _screenLock,
-																	),
-																);
-															}),
-															style: ElevatedButton.styleFrom(
-																backgroundColor: Colors.white,
-																foregroundColor: AppColors.primary,
-																padding: const EdgeInsets.symmetric(
-																	horizontal: 40,
-																	vertical: 14,
-																),
-																shape: RoundedRectangleBorder(
-																	borderRadius: BorderRadius.circular(28),
-																),
-																elevation: 6,
-															),
-															child: const Text(
-																MemoryStrings.startButton,
-																style: TextStyle(
-																	fontSize: 22,
-																	fontWeight: FontWeight.bold,
-																),
-															),
-														),
-													],
-												),
-											],
-										),
-									),
+							_tutorialWrap(
+								key: _tutorialScreenLockKey,
+								text: MemoryStrings.screenLockTutorial,
+								child: OptionCheckRow(
+									label: MemoryStrings.screenLockLabel,
+									value: _screenLock,
+									onChanged: (bool v) {
+										setState(() => _screenLock = v);
+										_persistScreenLock();
+									},
 								),
 							),
 						],
 					),
-				),
-			),
-		);
-	}
-}
-
-class _CloseButton extends StatelessWidget {
-	const _CloseButton();
-
-	@override
-	Widget build(BuildContext context) {
-		return Positioned(
-			top: 12,
-			right: 12,
-			child: IconButton.filled(
-				onPressed: ClickSound.wrap(
-					context,
-					() => Navigator.of(context).maybePop(),
-				),
-				icon: const Icon(Icons.close),
-				iconSize: 28,
-				style: IconButton.styleFrom(
-					backgroundColor: Colors.white.withValues(alpha: 0.9),
-					foregroundColor: AppColors.primary,
-				),
+			],
+			startButton: SetupStartButton(
+				label: MemoryStrings.startButton,
+				onPressed: ClickSound.wrap(context, () {
+					Navigator.of(context).pushReplacementNamed(
+						AppRoutes.memoryGame,
+						arguments: MemoryGameArguments(
+							minPairs: minInt,
+							maxPairs: maxInt,
+							screenLockEnabled: _screenLock,
+						),
+					);
+				}),
 			),
 		);
 	}
@@ -311,26 +201,4 @@ class MemoryGameArguments {
 
 	/// 進入關卡時是否啟動 app pinning（只在 Android 有效）。
 	final bool screenLockEnabled;
-}
-
-class _CountBadge extends StatelessWidget {
-	const _CountBadge({required this.value});
-
-	final int value;
-
-	@override
-	Widget build(BuildContext context) {
-		return SizedBox(
-			width: 56,
-			child: Text(
-				"$value",
-				textAlign: TextAlign.center,
-				style: const TextStyle(
-					fontSize: 32,
-					fontWeight: FontWeight.bold,
-					color: Colors.white,
-				),
-			),
-		);
-	}
 }

@@ -180,6 +180,8 @@ class _ImageCropPageState extends State<ImageCropPage> {
 
 	void _recomputeLayout(Size viewerSize) {
 		final bool sizeChanged = _viewerSize != viewerSize;
+		// 轉向等尺寸改變：記下目前裁切框框住圖的哪一塊，新版面框住同一塊
+		final Rect? keep = sizeChanged ? _visibleImageRect() : null;
 		_viewerSize = viewerSize;
 
 		// 裁切框：畫面短邊 90% 寬、嚴格 4:3。
@@ -225,16 +227,39 @@ class _ImageCropPageState extends State<ImageCropPage> {
 		_imgToChildScale = cw / iw;
 
 		// 初始 transform：把圖中心對齊裁切框中心（scale=1 cover）。
-		// 只在第一次或 viewer 尺寸改變時重置；使用者已調整過的位置不被覆蓋。
+		// 只在第一次或 viewer 尺寸改變時重設；尺寸改變（手機轉向）時框住原本那一塊，
+		// 使用者調整過的位置不會跑掉。
 		if (sizeChanged) {
-			final Matrix4 init = Matrix4.identity()
+			Matrix4 init = Matrix4.identity()
 				..setEntry(0, 3, w / 2 - cw / 2)
 				..setEntry(1, 3, h / 2 - ch / 2);
+			if (keep != null && keep.width > 0) {
+				final double k = _imgToChildScale;
+				final double scale = (w / (keep.width * k)).clamp(1.0, 4.0);
+				// 平移夾在圖的範圍內（圖要蓋滿裁切框）
+				final double tx = (-scale * keep.left * k).clamp(w - scale * cw, 0.0);
+				final double ty = (-scale * keep.top * k).clamp(h - scale * ch, 0.0);
+				init = Matrix4.identity()
+					..setEntry(0, 0, scale)
+					..setEntry(1, 1, scale)
+					..setEntry(0, 3, tx)
+					..setEntry(1, 3, ty);
+			}
 			// 在 build 期間直接 set value 可能跟 build flow 衝突，延後到 frame 後。
 			WidgetsBinding.instance.addPostFrameCallback((_) {
 				if (mounted) _transform.value = init;
 			});
 		}
+	}
+
+	/// 目前裁切框框住的圖範圍（圖的像素座標）；還沒排版過時為 null。
+	Rect? _visibleImageRect() {
+		final Rect? crop = _cropRect;
+		if (crop == null) return null;
+		final Matrix4 m = Matrix4.inverted(_transform.value);
+		final Offset tl = MatrixUtils.transformPoint(m, Offset.zero);
+		final Offset br = MatrixUtils.transformPoint(m, Offset(crop.width, crop.height));
+		return Rect.fromPoints(tl / _imgToChildScale, br / _imgToChildScale);
 	}
 
 	Widget _buildBody() {

@@ -24,6 +24,7 @@ import "../../shared/cache_aware_picker.dart";
 import "../../shared/close_button_overlap.dart";
 import "../../shared/cooldown_picker.dart";
 import "../../shared/screen_lock_option.dart";
+import "../../shared/screen_turns.dart";
 import "../../shared/stage_rescale.dart";
 import "inset_puzzle_controller.dart";
 import "inset_puzzle_setup_page.dart";
@@ -47,6 +48,9 @@ class _InsetPuzzlePageState extends State<InsetPuzzlePage>
 		with StageRescaleMixin<InsetPuzzlePage> {
 	InsetPuzzleController? _controller;
 	final InsetBoardCache _boardCache = InsetBoardCache();
+
+	/// 手機轉向的累計（見 screen_turns.dart）。
+	final ScreenTurnTracker _turns = ScreenTurnTracker();
 	DateTime? _imageShownAt;
 	bool _initialized = false;
 	bool _completed = false;
@@ -191,6 +195,7 @@ class _InsetPuzzlePageState extends State<InsetPuzzlePage>
 		final SpriteCategory category = selected.category;
 		final Set<String> usableIds = selected.itemIds;
 		final Size size = MediaQuery.of(context).size;
+		_turns.update(size);
 		final PuzzleStageLayout stage = PuzzleStageLayout.forSize(size);
 
 		// Debug 動畫：抽到 items 後存起來，每代 settle 完把 snapshot push 到 UI、
@@ -419,7 +424,15 @@ class _InsetPuzzlePageState extends State<InsetPuzzlePage>
 	void applyRescale(ui.Size newSize) {
 		final InsetPuzzleController? c = _controller;
 		if (c == null) return;
-		c.rescaleStage(PuzzleStageLayout.forSize(newSize));
+		// 手機轉向時未鎖定片停在實體上原本的位置（見 screen_turns.dart）
+		final Size oldSize = c.stageLayout.totalSize;
+		final int before = _turns.turns;
+		final int delta = turnDeltaOf(before, _turns.update(newSize));
+		c.rescaleStage(
+			PuzzleStageLayout.forSize(newSize),
+			turnDelta: delta,
+			fromLandscape: oldSize.width >= oldSize.height,
+		);
 		// rescale 後底板尺寸 / slot 位置都變了 → 重烤 bitmap
 		final double dpr = MediaQuery.devicePixelRatioOf(context);
 		_boardCache.rebuild(

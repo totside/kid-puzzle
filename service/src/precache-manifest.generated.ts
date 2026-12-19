@@ -29,11 +29,11 @@ export const PRECACHE_MANIFEST: PrecacheEntry[] = [
 	},
 	{
 		"url": "index.html",
-		"revision": "68e468bf840d686e0ed2b69fac91599e0c2cb75e2e9398e77e9f1bf1eab88112"
+		"revision": "700c788b2263085d484a27a61a8595147ee2c00861ddbc42179f304381bc7fd6"
 	},
 	{
 		"url": "manifest.json",
-		"revision": "cd1e84456e270131a2418cbd016436747cbf6c58a5c680dfbacf81ebf769c63e"
+		"revision": "19fcbfe62ab0c9cde7a225acb9ba3be6261e6678c1cea254c76de3139518702a"
 	},
 	{
 		"url": "splash.webp",

@@ -104,16 +104,24 @@ const headersPlugin: WorkboxPlugin = {
 	handlerWillRespond: async ({ response }) => applyHeaders(response),
 };
 
+// 預覽模式（index.html 在正式站以外以 `sw.js?fresh` 註冊，例如經 tunnel-gateway 的手機預覽）：
+// 同源請求一律網路優先，改完重建後重新整理就看得到；仍照常寫入快取，離線與
+// BackgroundAssetCache 的「已下載」判斷照舊。正式站不帶參數，行為不變。
+const FRESH = new URL(self.location.href).searchParams.has("fresh");
+
 // 1. precache：手動掌控 install / activate，每個 cache 都掛 headersPlugin。
 const precacheController = new PrecacheController({
 	cacheName: cacheName("precache"),
 	plugins: [headersPlugin],
 });
 precacheController.addToCacheList(PRECACHE_MANIFEST);
-registerRoute(new PrecacheRoute(precacheController, {
-	ignoreURLParametersMatching: [/.*/],
-	cleanURLs: false,
-}));
+// 預覽模式不從 precache 回應（index.html 等改由下面的網路優先處理）
+if (!FRESH) {
+	registerRoute(new PrecacheRoute(precacheController, {
+		ignoreURLParametersMatching: [/.*/],
+		cleanURLs: false,
+	}));
+}
 
 // 2. Sprite 資源版本同步（僅 Web、設計見 docs/sprite-revision.md）：
 //
@@ -240,10 +248,14 @@ registerRoute(
 // 4. 其它一律 stale-while-revalidate（同 cache 名稱避免與 precache 衝突）。
 const RUNTIME_CACHE = cacheName("runtime");
 
-setDefaultHandler(new StaleWhileRevalidate({
-	cacheName: RUNTIME_CACHE,
-	plugins: [headersPlugin],
-}));
+const staleWhileRevalidate = new StaleWhileRevalidate({ cacheName: RUNTIME_CACHE, plugins: [headersPlugin] });
+// 預覽模式只有自己的檔案走網路優先；外部資源（字型、Firebase、esm.sh 等）不會因為重建而改變，照舊用快取
+const networkFirst = new NetworkFirst({ cacheName: RUNTIME_CACHE, plugins: [headersPlugin] });
+
+setDefaultHandler((options) =>
+	FRESH && options.url.origin === self.location.origin
+		? networkFirst.handle(options)
+		: staleWhileRevalidate.handle(options));
 
 // 從舊版沒有前綴的 cache 名稱遷移：把已下載的 runtime 與 sprite 資源複製到新名稱
 // （省去重新下載），再刪掉舊 cache。precache 不需複製，install 時已重新填好。

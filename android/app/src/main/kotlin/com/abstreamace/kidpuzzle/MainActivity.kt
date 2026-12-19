@@ -2,7 +2,9 @@ package com.abstreamace.kidpuzzle
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
+import android.view.Surface
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -21,6 +23,8 @@ import io.flutter.plugin.common.MethodChannel
  * - `setExitScreen`：目前的路由名稱（參數為字串），給閃退回報記錄當時的畫面（見 [ExitReporter]）。
  * - `downloadUpdate`：以系統 DownloadManager 下載新版 APK（參數 `url`、`version`），
  *   回傳 started / already_running / browser / failed（見 [UpdateDownloader]）。
+ * - `getDisplayRotation`：螢幕相對自然方向的旋轉角度（0 / 90 / 180 / 270，裝置逆時針轉 90° 為 90）。
+ *   方向改變時原生端也會主動呼叫 Dart 的 `displayRotation`（參數同上），讓遊戲頁知道手機往哪邊轉。
  */
 class MainActivity : FlutterActivity() {
 
@@ -28,57 +32,91 @@ class MainActivity : FlutterActivity() {
 		private const val CHANNEL = "kid_puzzle/system"
 	}
 
+	private var channel: MethodChannel? = null
+
 	override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
 		super.configureFlutterEngine(flutterEngine)
-		MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
-			.setMethodCallHandler { call, result ->
-				when (call.method) {
-					"enableLockTask" -> {
-						try {
-							if (!isInLockTaskMode()) {
-								startLockTask()
-							}
-							result.success(true)
-						} catch (e: Throwable) {
-							result.error("LOCK_TASK_FAILED", e.message, null)
+		val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+		channel = ch
+		ch.setMethodCallHandler { call, result ->
+			when (call.method) {
+				"enableLockTask" -> {
+					try {
+						if (!isInLockTaskMode()) {
+							startLockTask()
 						}
+						result.success(true)
+					} catch (e: Throwable) {
+						result.error("LOCK_TASK_FAILED", e.message, null)
 					}
-
-					"disableLockTask" -> {
-						try {
-							if (isInLockTaskMode()) {
-								stopLockTask()
-							}
-							result.success(true)
-						} catch (e: Throwable) {
-							result.error("UNLOCK_TASK_FAILED", e.message, null)
-						}
-					}
-
-					"setExitScreen" -> {
-						ExitReporter.setScreen(call.arguments as? String ?: "none")
-						result.success(null)
-					}
-
-					"downloadUpdate" -> {
-						val url = call.argument<String>("url")
-						val version = call.argument<String>("version")
-						if (url == null || version == null) {
-							result.error("BAD_ARGS", "url / version required", null)
-						} else {
-							result.success(UpdateDownloader.start(this, url, version))
-						}
-					}
-
-					else -> result.notImplemented()
 				}
+
+				"disableLockTask" -> {
+					try {
+						if (isInLockTaskMode()) {
+							stopLockTask()
+						}
+						result.success(true)
+					} catch (e: Throwable) {
+						result.error("UNLOCK_TASK_FAILED", e.message, null)
+					}
+				}
+
+				"setExitScreen" -> {
+					ExitReporter.setScreen(call.arguments as? String ?: "none")
+					result.success(null)
+				}
+
+				"downloadUpdate" -> {
+					val url = call.argument<String>("url")
+					val version = call.argument<String>("version")
+					if (url == null || version == null) {
+						result.error("BAD_ARGS", "url / version required", null)
+					} else {
+						result.success(UpdateDownloader.start(this, url, version))
+					}
+				}
+
+				"getDisplayRotation" -> result.success(displayRotationDegrees())
+
+				else -> result.notImplemented()
 			}
+		}
 	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		// 螢幕常亮：遊戲過程不會被自動鎖屏。
 		window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+	}
+
+	override fun onConfigurationChanged(newConfig: Configuration) {
+		super.onConfigurationChanged(newConfig)
+		// 盡量在 Flutter 收到新尺寸之前送出，遊戲頁換版面時就能用到新的角度
+		try {
+			channel?.invokeMethod("displayRotation", displayRotationDegrees())
+		} catch (_: Throwable) {
+		}
+	}
+
+	/** 螢幕相對自然方向的旋轉角度（Surface.ROTATION_* × 90）。 */
+	private fun displayRotationDegrees(): Int {
+		val rotation = try {
+			if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+				display?.rotation ?: Surface.ROTATION_0
+			} else {
+				@Suppress("DEPRECATION")
+				windowManager.defaultDisplay.rotation
+			}
+		} catch (_: Throwable) {
+			Surface.ROTATION_0
+		}
+		return when (rotation) {
+			Surface.ROTATION_90 -> 90
+			Surface.ROTATION_180 -> 180
+			Surface.ROTATION_270 -> 270
+			else -> 0
+		}
 	}
 
 	/** 目前是否處於 lock task（畫面釘選）狀態。 */

@@ -21,6 +21,7 @@ import "../../shared/board_close_button.dart";
 import "../../shared/cache_aware_picker.dart";
 import "../../shared/cooldown_picker.dart";
 import "../../shared/screen_lock_option.dart";
+import "../../shared/screen_turns.dart";
 import "../../shared/stage_rescale.dart";
 import "../domain/services/cell_planner.dart";
 import "../domain/models/puzzle_piece.dart";
@@ -54,6 +55,9 @@ class PuzzlePage extends StatefulWidget {
 class _PuzzlePageState extends State<PuzzlePage>
 		with StageRescaleMixin<PuzzlePage> {
 	PuzzleController? _controller;
+
+	/// 手機轉向的累計（見 screen_turns.dart）。
+	final ScreenTurnTracker _turns = ScreenTurnTracker();
 	bool _completed = false;
 	bool _initialized = false;
 
@@ -380,6 +384,7 @@ class _PuzzlePageState extends State<PuzzlePage>
 		});
 
 		// 步驟 2：plan / cut（內部已 async + yield）
+		_turns.update(size);
 		final PuzzleStageLayout stage = PuzzleStageLayout.forSize(size);
 		final PuzzleController c = await PuzzleController.newLevel(
 			stageLayout: stage,
@@ -671,7 +676,9 @@ class _PuzzlePageState extends State<PuzzlePage>
 					// 首次進拼圖頁的教學氣泡（畫面中央，無 highlight）。
 					CenteredShowcaseBubble(
 						showcaseKey: _tutorialWelcomeKey,
-						message: PuzzleStrings.tutorial,
+						message: MediaQuery.sizeOf(context).height > MediaQuery.sizeOf(context).width
+								? PuzzleStrings.tutorialPortrait
+								: PuzzleStrings.tutorial,
 						onTap: _dismissTutorial,
 					),
 
@@ -705,7 +712,17 @@ class _PuzzlePageState extends State<PuzzlePage>
 
 	@override
 	void applyRescale(ui.Size newSize) {
-		_controller?.rescaleStage(PuzzleStageLayout.forSize(newSize));
+		final PuzzleController? c = _controller;
+		if (c == null) return;
+		// 手機轉向時未鎖定的群組停在實體上原本的位置（見 screen_turns.dart）
+		final ui.Size oldSize = c.stageLayout.totalSize;
+		final int before = _turns.turns;
+		final int delta = turnDeltaOf(before, _turns.update(newSize));
+		c.rescaleStage(
+			PuzzleStageLayout.forSize(newSize),
+			turnDelta: delta,
+			fromLandscape: oldSize.width >= oldSize.height,
+		);
 	}
 }
 

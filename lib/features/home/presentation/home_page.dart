@@ -7,6 +7,7 @@ import "package:showcaseview/showcaseview.dart";
 
 import "../../../core/analytics/analytics_service.dart";
 import "../../../core/constants/app_colors.dart";
+import "../../../core/constants/asset_paths.dart";
 import "../../../core/constants/ui_strings.dart";
 import "../../../core/routing/app_router.dart";
 import "../../../core/routing/route_observer.dart";
@@ -48,6 +49,28 @@ class _HomePageState extends State<HomePage> with RouteAware {
 	/// 卡片區上下保留給齒輪（上）與標題（下）的總高度
 	static const double _topBottomReserve = 132;
 
+	/// 首頁左下角的吉祥物（tools/build_art.py 產生，已裁到外框）
+	static const String _mascotAsset = "assets/images/ui/mascot_home.png";
+
+	/// 首頁背景（1:1 房間插圖）
+	static const String _backgroundAsset = "assets/images/ui/home_bg.webp";
+
+	/// 首頁的所有圖片：web/index.html 也有對應的 preload，改這裡要一起改
+	static const List<String> _homeImages = <String>[
+		_backgroundAsset,
+		_mascotAsset,
+		_ModeCard.insetIcon,
+		_ModeCard.puzzleIcon,
+		_ModeCard.memoryIcon,
+		_ModeCard.countingIcon,
+	];
+
+	/// 首頁圖片是否已預先解碼（只在第一次進首頁時做）
+	static bool _imagesPrecached = false;
+
+	/// 吉祥物圖的寬高比（334 × 480）
+	static const double _mascotAspect = 334 / 480;
+
 	final GlobalKey _welcomeKey = GlobalKey();
 	final GlobalKey _pwaHintKey = GlobalKey();
 	final GlobalKey _startKey = GlobalKey();
@@ -83,6 +106,21 @@ class _HomePageState extends State<HomePage> with RouteAware {
 		if (route != null) {
 			appRouteObserver.subscribe(this, route);
 		}
+		if (!_imagesPrecached) {
+			_imagesPrecached = true;
+			unawaited(_precacheHomeImages());
+		}
+	}
+
+	/// 首頁圖片全部解碼好才通知網頁版的載入畫面淡出，免得淡出後圖片才一張張冒出來。
+	/// 最多等 5 秒（index.html 另有自己的逾時保護）。
+	Future<void> _precacheHomeImages() async {
+		try {
+			await Future.wait(<Future<void>>[
+				for (final String path in _homeImages) precacheImage(AssetImage(path), context),
+			]).timeout(const Duration(seconds: 5));
+		} catch (_) {}
+		dispatchHomeReadyEvent();
 	}
 
 	@override
@@ -142,20 +180,40 @@ class _HomePageState extends State<HomePage> with RouteAware {
 			// Android 有新版時加小紅點（不跳對話框，首頁是小朋友在點的）
 			showBadge: context.watch<UpdateChecker>().hasUpdate,
 		);
-		// 模式卡片：橫向手機排成一排四張（高度不夠排兩排），其餘（直向、平板以上）排成 2 × 2。
-		// 卡片大小同時受寬、高限制：上下留給齒輪與標題、左右留邊。
+		// 模式卡片一律排成 2 × 2。卡片大小同時受寬、高限制：上下留給齒輪與標題、左右留邊。
 		final Size screen = MediaQuery.sizeOf(context);
 		final EdgeInsets safe = MediaQuery.paddingOf(context);
-		final double availW = screen.width - safe.horizontal - 2 * _sideMargin;
-		final double availH = screen.height - safe.vertical - _topBottomReserve;
 		final bool landscapePhone =
 				screen.width > screen.height && screen.shortestSide < 600;
-		final int columns = landscapePhone ? 4 : 2;
-		final int rows = 4 ~/ columns;
+		// 左下角的吉祥物
+		final double mascotHeight = landscapePhone
+				? (screen.height * 0.42).clamp(110.0, 200.0)
+				: (screen.shortestSide * 0.3).clamp(120.0, 240.0);
+		final double mascotWidth = mascotHeight * _mascotAspect;
+		final _MascotPlacement placement = _MascotPlacement.compute(
+			screen: screen,
+			safe: safe,
+			mascotHeight: mascotHeight,
+			preferredU: landscapePhone ? 0.12 : 0.15,
+			// 直向時卡片下方空間有限，盡量站在地毯靠下的地方，免得被卡片擋住
+			rugDepth: screen.height > screen.width ? 0.8 : 0.35,
+		);
+		final double gap = landscapePhone ? 14 : _gap;
+		final double availW = screen.width - safe.horizontal - 2 * _sideMargin;
+		final double availH = screen.height - safe.vertical - _topBottomReserve;
 		final double cardHeight = math.min(
-			(availW - (columns - 1) * _gap) / (columns * _ModeCard.aspect),
-			(availH - (rows - 1) * _gap) / rows,
+			(availW - gap) / (2 * _ModeCard.aspect),
+			(availH - gap) / 2,
 		).clamp(90.0, 210.0);
+		// 卡片區整個畫面置中；橫向時若會壓到吉祥物，就往右推到剛好避開（SafeArea 內的座標）
+		final double cardsWidth = 2 * cardHeight * _ModeCard.aspect + gap;
+		final double contentWidth = screen.width - safe.horizontal;
+		final double mascotRight = placement.left + mascotWidth - safe.left + 8;
+		final double leftReserve = screen.width > screen.height
+				? math.max(0, 2 * mascotRight + cardsWidth - contentWidth)
+				: 0;
+		const int columns = 2;
+		const int rows = 2;
 		Widget card(String label, String icon, String route) => _ModeCard(
 					label: label,
 					iconAsset: icon,
@@ -173,12 +231,12 @@ class _HomePageState extends State<HomePage> with RouteAware {
 			mainAxisSize: MainAxisSize.min,
 			children: <Widget>[
 				for (int r = 0; r < rows; r++) ...<Widget>[
-					if (r > 0) const SizedBox(height: _gap),
+					if (r > 0) SizedBox(height: gap),
 					Row(
 						mainAxisSize: MainAxisSize.min,
 						children: <Widget>[
 							for (int c = 0; c < columns; c++) ...<Widget>[
-								if (c > 0) const SizedBox(width: _gap),
+								if (c > 0) SizedBox(width: gap),
 								cards[r * columns + c],
 							],
 						],
@@ -191,90 +249,113 @@ class _HomePageState extends State<HomePage> with RouteAware {
 			body: DecoratedBox(
 				// 背景是 1:1 的房間插圖（牆角視角），依畫面比例裁切：橫向取中間偏下的
 				// 橫條（窗戶、玩具櫃、地墊都看得到），直向取中間的直條。
-				decoration: const BoxDecoration(
+				// 垂直位置由 _MascotPlacement 決定：橫向時必要時往下裁，讓吉祥物的腳踩得到地毯。
+				decoration: BoxDecoration(
 					image: DecorationImage(
-						image: AssetImage("assets/images/ui/home_bg.webp"),
+						image: const AssetImage(_backgroundAsset),
 						fit: BoxFit.cover,
-						alignment: Alignment(0, 0.2),
+						alignment: Alignment(0, placement.backgroundAlignY),
 					),
 				),
-				child: SafeArea(
-					child: Stack(
-						children: <Widget>[
-							// 右上：家長入口
-							Positioned(
-								top: 12,
-								right: 12,
-								child: TutorialShowcase(
-									builder: (_) => Showcase.withWidget(
-										key: _gearKey,
-										targetShapeBorder: const CircleBorder(),
-										container: TutorialBubble(
-											text: HomeStrings.gearTutorial,
-											onTap: _showcase.next,
-										),
-										child: gearButton,
-									),
+				child: Stack(
+					children: <Widget>[
+						// 左下：吉祥物站在地毯上，開心地往右上看著模式卡片（純裝飾，不接收點擊）。
+						// 位置以整個畫面為座標（跟背景圖一致），不在 SafeArea 裡。
+						Positioned(
+							left: placement.left,
+							top: placement.top,
+							child: IgnorePointer(
+								child: Image.asset(
+									_mascotAsset,
+									height: mascotHeight,
+									width: mascotWidth,
+									excludeFromSemantics: true,
 								),
 							),
-							// 中央：模式按鈕。教學氣泡高亮整排按鈕、文案不綁特定模式。
-							Center(
-								child: TutorialShowcase(
-									builder: (_) => Showcase.withWidget(
-										key: _startKey,
-										targetBorderRadius:
-												const BorderRadius.all(Radius.circular(_ModeCard.radius)),
-										container: TutorialBubble(
-											text: HomeStrings.startTutorial,
-											onTap: _showcase.next,
-										),
-										child: modeButtons,
-									),
-								),
-							),
-							// 底部標題
-							const Positioned(
-								bottom: 16,
-								left: 0,
-								right: 0,
-								child: Center(
-									child: Text(
-										HomeStrings.appTitle,
-										style: TextStyle(
-											fontSize: 22,
-											color: AppColors.ink,
-											fontWeight: FontWeight.bold,
-											// 底下是淺色地墊，加一圈米白光暈確保看得清楚
-											shadows: <Shadow>[
-												Shadow(blurRadius: 6, color: AppColors.cream),
-												Shadow(blurRadius: 12, color: AppColors.cream),
-											],
+						),
+						SafeArea(
+							child: Stack(
+								children: <Widget>[
+									// 右上：家長入口
+									Positioned(
+										top: 12,
+										right: 12,
+										child: TutorialShowcase(
+											builder: (_) => Showcase.withWidget(
+												key: _gearKey,
+												targetShapeBorder: const CircleBorder(),
+												container: TutorialBubble(
+													text: HomeStrings.gearTutorial,
+													onTap: _showcase.next,
+												),
+												child: gearButton,
+											),
 										),
 									),
-								),
+									// 中央：模式按鈕。教學氣泡高亮整排按鈕、文案不綁特定模式。
+									// 橫向手機時置中於吉祥物右邊的區域。
+									Positioned.fill(
+										left: leftReserve,
+										child: Center(
+											child: TutorialShowcase(
+												builder: (_) => Showcase.withWidget(
+													key: _startKey,
+													targetBorderRadius:
+															const BorderRadius.all(Radius.circular(_ModeCard.radius)),
+													container: TutorialBubble(
+														text: HomeStrings.startTutorial,
+														onTap: _showcase.next,
+													),
+													child: modeButtons,
+												),
+											),
+										),
+									),
+									// 底部標題
+									const Positioned(
+										bottom: 16,
+										left: 0,
+										right: 0,
+										child: Center(
+											child: Text(
+												HomeStrings.appTitle,
+												style: TextStyle(
+													fontSize: 22,
+													color: AppColors.ink,
+													fontWeight: FontWeight.bold,
+													// 底下是淺色地墊，加一圈米白光暈確保看得清楚
+													shadows: <Shadow>[
+														Shadow(blurRadius: 6, color: AppColors.cream),
+														Shadow(blurRadius: 12, color: AppColors.cream),
+													],
+												),
+											),
+										),
+									),
+									// 教學流程第一步：歡迎訊息純氣泡
+									CenteredShowcaseBubble(
+										showcaseKey: _welcomeKey,
+										message: HomeStrings.welcomeMessage,
+										// 點任意處：先請求全螢幕橫向（user gesture context 內），
+										// 再推進到下一步教學。
+										onTap: () {
+											requestFullscreenLandscape();
+											_showcase.next();
+										},
+									),
+									// 教學第二步（僅 web 且非 standalone）：PWA 安裝引導純氣泡。
+									// _pwaHint == null 時 _maybeStartTutorial 不會把這個 key
+									// 加進 steps，CenteredShowcaseBubble 雖仍掛在 tree 上但不會
+									// 被觸發；message 給空字串避免 build 期 layout 計算。
+									CenteredShowcaseBubble(
+										showcaseKey: _pwaHintKey,
+										message: _pwaHint ?? "",
+										onTap: _showcase.next,
+									),
+								],
 							),
-							// 教學流程第一步：歡迎訊息純氣泡
-							CenteredShowcaseBubble(
-								showcaseKey: _welcomeKey,
-								message: HomeStrings.welcomeMessage,
-								// 點任意處：先請求全螢幕橫向（user gesture context 內），
-								// 再推進到下一步教學。
-								onTap: () {
-									requestFullscreenLandscape();
-									_showcase.next();
-								},
-							),
-							// 教學第二步（僅 web 且非 standalone）：PWA 安裝引導純氣泡。
-							// _pwaHint == null 時 _maybeStartTutorial 不會把這個 key
-							// 加進 steps，CenteredShowcaseBubble 雖仍掛在 tree 上但不會
-							// 被觸發；message 給空字串避免 build 期 layout 計算。
-							CenteredShowcaseBubble(
-								showcaseKey: _pwaHintKey,
-								message: _pwaHint ?? "",
-								onTap: _showcase.next,
-							),
-						],
-					),
+						),
+					],
 				),
 			),
 		);
@@ -310,10 +391,10 @@ class _ModeCard extends StatelessWidget {
 		required this.onPressed,
 	});
 
-	static const String insetIcon = "assets/images/ui/mode_inset.png";
-	static const String puzzleIcon = "assets/images/ui/mode_puzzle.png";
-	static const String memoryIcon = "assets/images/ui/mode_memory.png";
-	static const String countingIcon = "assets/images/ui/mode_counting.png";
+	static const String insetIcon = AssetPaths.modeInsetIcon;
+	static const String puzzleIcon = AssetPaths.modePuzzleIcon;
+	static const String memoryIcon = AssetPaths.modeMemoryIcon;
+	static const String countingIcon = AssetPaths.modeCountingIcon;
 
 	/// 卡片的寬高比（寬 / 高）
 	static const double aspect = 1.3;
@@ -362,5 +443,74 @@ class _ModeCard extends StatelessWidget {
 				),
 			),
 		);
+	}
+}
+
+/// 吉祥物的位置與背景圖的垂直裁切：讓吉祥物的腳踩在背景插圖的地毯上，且整隻都在畫面內。
+///
+/// 背景是 1:1 的插圖，以 `BoxFit.cover` 鋪滿畫面（邊長 = 畫面長邊）；地毯的範圍用插圖上的
+/// 比例座標描述（u 往右、v 往下，0～1）。座標都以整個畫面為準（不扣 SafeArea）。
+class _MascotPlacement {
+	const _MascotPlacement({required this.left, required this.top, required this.backgroundAlignY});
+
+	final double left;
+	final double top;
+
+	/// 背景圖的 `Alignment.y`：橫向時決定裁切的上下位置
+	final double backgroundAlignY;
+
+	/// 背景平常的垂直位置（中間偏下，窗戶、玩具櫃、地毯都看得到）；腳踩不到地毯時才再往下
+	static const double _defaultAlignY = 0.2;
+
+	/// 吉祥物圖上的「腳底中心」（比例座標；圖的最下方是影子）
+	static const double _footX = 0.49;
+	static const double _footY = 0.93;
+
+	static _MascotPlacement compute({
+		required Size screen,
+		required EdgeInsets safe,
+		required double mascotHeight,
+		required double preferredU,
+		required double rugDepth,
+	}) {
+		final double w = screen.width;
+		final double h = screen.height;
+		final double side = math.max(w, h);
+		final double mascotWidth = mascotHeight * _HomePageState._mascotAspect;
+		// 水平方向置中裁切（直向時左右會被裁掉）
+		final double hOffset = (side - w) / 2;
+		// 腳的位置：盡量靠左，但整隻要在畫面（與左側安全區）內
+		final double minU = (hOffset + safe.left + 4 + _footX * mascotWidth) / side;
+		final double u = math.max(preferredU, minU).clamp(0.0, 0.5);
+		final ({double top, double bottom}) rug = _rugSpan(u);
+		// rugDepth：站在地毯上下範圍的哪個位置（0 = 上緣、1 = 下緣）。橫向站偏上，
+		// 需要往下裁的量比較少；直向站偏下，離卡片遠一點
+		final double v = rug.top + (rug.bottom - rug.top) * rugDepth;
+
+		double alignY = _defaultAlignY;
+		double vOffset = 0;
+		if (side > h) {
+			// 橫向：腳要落在畫面內，且腳下的影子不超出畫面底
+			final double bottomLimit = h - safe.bottom - 2;
+			final double needed = v * side + (1 - _footY) * mascotHeight - bottomLimit;
+			alignY = (2 * needed / (side - h) - 1).clamp(_defaultAlignY, 1.0);
+			vOffset = (side - h) * (alignY + 1) / 2;
+		}
+		final double footScreenY = v * side - vOffset;
+		final double top = math.min(
+			footScreenY - _footY * mascotHeight,
+			h - safe.bottom - mascotHeight,
+		);
+		final double left = u * side - hOffset - _footX * mascotWidth;
+		return _MascotPlacement(left: left, top: top, backgroundAlignY: alignY);
+	}
+
+	/// 背景插圖上，地毯在 u 這條垂直線上的上下範圍（依插圖目測的折線近似）。
+	/// 地毯左角約在 (0.07, 0.82)，上緣往右上升到 (0.20, 0.725) 後大致水平，
+	/// 下緣往右下到 (0.40, 0.99)。
+	static ({double top, double bottom}) _rugSpan(double u) {
+		final double t = ((u - 0.07) / 0.13).clamp(0.0, 1.0);
+		final double b = ((u - 0.07) / 0.33).clamp(0.0, 1.0);
+		return (top: 0.82 - 0.095 * t, bottom: 0.82 + 0.17 * b);
 	}
 }

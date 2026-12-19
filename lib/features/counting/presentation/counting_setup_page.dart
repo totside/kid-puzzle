@@ -6,7 +6,7 @@ import "package:provider/provider.dart";
 import "package:showcaseview/showcaseview.dart";
 
 import "../../../core/analytics/analytics_service.dart";
-import "../../../core/constants/app_colors.dart";
+import "../../../core/constants/asset_paths.dart";
 import "../../../core/constants/ui_strings.dart";
 import "../../../core/routing/app_router.dart";
 import "../../../core/storage/settings_repository.dart";
@@ -15,6 +15,7 @@ import "../../../shared/widgets/font_ready_signal.dart";
 import "../../../shared/widgets/tutorial_bubble.dart";
 import "../../../shared/widgets/tutorial_showcase.dart";
 import "../../shared/screen_lock_option.dart";
+import "../../shared/setup_layout.dart";
 import "../domain/counting_round.dart";
 import "../domain/counting_species.dart";
 import "counting_page.dart";
@@ -103,7 +104,7 @@ class _CountingSetupPageState extends State<CountingSetupPage> {
 			builder: (_) => Showcase.withWidget(
 				key: key,
 				container: TutorialBubble(text: text, onTap: _showcase.next),
-				targetBorderRadius: const BorderRadius.all(Radius.circular(8)),
+				targetBorderRadius: const BorderRadius.all(Radius.circular(20)),
 				child: child,
 			),
 		);
@@ -157,225 +158,89 @@ class _CountingSetupPageState extends State<CountingSetupPage> {
 
 	@override
 	Widget build(BuildContext context) {
-		return Scaffold(
-			body: Container(
-				decoration: const BoxDecoration(
-					gradient: LinearGradient(
-						begin: Alignment.topLeft,
-						end: Alignment.bottomRight,
-						colors: <Color>[AppColors.primary, AppColors.accent],
+		return SetupScaffold(
+			title: HomeStrings.startCounting,
+			iconAsset: AssetPaths.modeCountingIcon,
+			ranges: <Widget>[
+				_tutorialWrap(
+					key: _tutorialTargetKey,
+					text: CountingStrings.targetRangeTutorial,
+					child: SetupRangeCard(
+						title: CountingStrings.targetRangeTitle,
+						min: _targetMin.toDouble(),
+						max: _targetMax.toDouble(),
+						divisions: _targetMax - _targetMin,
+						values: _target,
+						onChanged: (RangeValues v) {
+							setState(() => _target = v);
+							_persistRanges();
+						},
 					),
 				),
-				child: SafeArea(
-					child: Stack(
-						children: <Widget>[
-							Positioned(
-								top: 12,
-								right: 12,
-								child: IconButton.filled(
-									onPressed: ClickSound.wrap(context, () => Navigator.of(context).maybePop()),
-									icon: const Icon(Icons.close),
-									iconSize: 28,
-									style: IconButton.styleFrom(
-										backgroundColor: Colors.white.withValues(alpha: 0.9),
-										foregroundColor: AppColors.primary,
-									),
-								),
-							),
-							Center(
-								child: SingleChildScrollView(
-									padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-									child: ConstrainedBox(
-										constraints: const BoxConstraints(maxWidth: 720),
-										child: Column(
-											mainAxisSize: MainAxisSize.min,
-											children: <Widget>[
-												_tutorialWrap(
-													key: _tutorialTargetKey,
-													text: CountingStrings.targetRangeTutorial,
-													child: _RangeRow(
-														title: CountingStrings.targetRangeTitle,
-														min: _targetMin,
-														max: _targetMax,
-														values: _target,
-														onChanged: (RangeValues v) {
-															setState(() => _target = v);
-															_persistRanges();
-														},
-													),
-												),
-												const SizedBox(height: 16),
-												_tutorialWrap(
-													key: _tutorialOthersKey,
-													text: CountingStrings.othersRangeTutorial,
-													child: _RangeRow(
-														title: CountingStrings.othersRangeTitle,
-														min: _othersMin,
-														max: _othersMax,
-														values: _others,
-														onChanged: (RangeValues v) {
-															setState(() => _others = v);
-															_persistRanges();
-														},
-													),
-												),
-												const SizedBox(height: 24),
-												Wrap(
-													alignment: WrapAlignment.center,
-													crossAxisAlignment: WrapCrossAlignment.center,
-													spacing: 20,
-													runSpacing: 12,
-													children: <Widget>[
-														Material(
-															color: Colors.white,
-															borderRadius: BorderRadius.circular(12),
-															child: Padding(
-																padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-																child: Column(
-																	mainAxisSize: MainAxisSize.min,
-																	crossAxisAlignment: CrossAxisAlignment.start,
-																	children: <Widget>[
-																		_tutorialWrap(
-																			key: _tutorialGlowKey,
-																			text: CountingStrings.glowTutorial,
-																			child: OptionCheckRow(
-																				label: CountingStrings.glowLabel,
-																				value: _glow,
-																				onChanged: (bool v) {
-																					setState(() => _glow = v);
-																					context.read<SettingsRepository>().setCountingGlow(v);
-																				},
-																			),
-																		),
-																		_tutorialWrap(
-																			key: _tutorialAnswerModeKey,
-																			text: CountingStrings.answerModeTutorial,
-																			child: OptionCheckRow(
-																				label: CountingStrings.answerModeChoose,
-																				value: _chooseNumber,
-																				onChanged: (bool v) {
-																					setState(() => _chooseNumber = v);
-																					context.read<SettingsRepository>().setCountingAnswerMode(
-																								v ? CountingAnswerMode.chooseNumber : CountingAnswerMode.autoComplete,
-																							);
-																				},
-																			),
-																		),
-																		if (showScreenLockOption)
-																			_tutorialWrap(
-																				key: _tutorialScreenLockKey,
-																				text: CountingStrings.screenLockTutorial,
-																				child: OptionCheckRow(
-																					label: CountingStrings.screenLockLabel,
-																					value: _screenLock,
-																					onChanged: (bool v) {
-																						setState(() => _screenLock = v);
-																						context.read<SettingsRepository>().setScreenLockEnabled(v);
-																					},
-																				),
-																			),
-																	],
-																),
-															),
-														),
-														ElevatedButton(
-															onPressed: ClickSound.wrap(context, _start),
-															style: ElevatedButton.styleFrom(
-																backgroundColor: Colors.white,
-																foregroundColor: AppColors.primary,
-																padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
-																shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-																elevation: 6,
-															),
-															child: const Text(
-																CountingStrings.startButton,
-																style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-															),
-														),
-													],
-												),
-											],
-										),
-									),
-								),
-							),
-						],
+				_tutorialWrap(
+					key: _tutorialOthersKey,
+					text: CountingStrings.othersRangeTutorial,
+					child: SetupRangeCard(
+						title: CountingStrings.othersRangeTitle,
+						min: _othersMin.toDouble(),
+						max: _othersMax.toDouble(),
+						divisions: _othersMax - _othersMin,
+						values: _others,
+						onChanged: (RangeValues v) {
+							setState(() => _others = v);
+							_persistRanges();
+						},
 					),
 				),
-			),
-		);
-	}
-}
-
-/// 標題 + 左右數字 + 範圍 slider。
-class _RangeRow extends StatelessWidget {
-	const _RangeRow({
-		required this.title,
-		required this.min,
-		required this.max,
-		required this.values,
-		required this.onChanged,
-	});
-
-	final String title;
-	final int min;
-	final int max;
-	final RangeValues values;
-	final ValueChanged<RangeValues> onChanged;
-
-	@override
-	Widget build(BuildContext context) {
-		final int lo = values.start.round();
-		final int hi = values.end.round();
-		return Column(
-			mainAxisSize: MainAxisSize.min,
-			children: <Widget>[
-				Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
-				const SizedBox(height: 8),
-				Row(
+			],
+			options: <Widget>[
+				SetupOptionsCard(
 					children: <Widget>[
-						_CountBadge(value: lo),
-						Expanded(
-							child: SliderTheme(
-								data: SliderThemeData(
-									activeTrackColor: Colors.white,
-									inactiveTrackColor: Colors.white.withValues(alpha: 0.3),
-									thumbColor: Colors.white,
-									overlayColor: Colors.white.withValues(alpha: 0.2),
-									valueIndicatorColor: Colors.white,
-									valueIndicatorTextStyle: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
-								),
-								child: RangeSlider(
-									min: min.toDouble(),
-									max: max.toDouble(),
-									divisions: max - min,
-									values: values,
-									labels: RangeLabels("$lo", "$hi"),
-									onChanged: onChanged,
-								),
+						_tutorialWrap(
+							key: _tutorialGlowKey,
+							text: CountingStrings.glowTutorial,
+							child: OptionCheckRow(
+								label: CountingStrings.glowLabel,
+								value: _glow,
+								onChanged: (bool v) {
+									setState(() => _glow = v);
+									context.read<SettingsRepository>().setCountingGlow(v);
+								},
 							),
 						),
-						_CountBadge(value: hi),
+						_tutorialWrap(
+							key: _tutorialAnswerModeKey,
+							text: CountingStrings.answerModeTutorial,
+							child: OptionCheckRow(
+								label: CountingStrings.answerModeChoose,
+								value: _chooseNumber,
+								onChanged: (bool v) {
+									setState(() => _chooseNumber = v);
+									context.read<SettingsRepository>().setCountingAnswerMode(
+												v ? CountingAnswerMode.chooseNumber : CountingAnswerMode.autoComplete,
+											);
+								},
+							),
+						),
+						if (showScreenLockOption)
+							_tutorialWrap(
+								key: _tutorialScreenLockKey,
+								text: CountingStrings.screenLockTutorial,
+								child: OptionCheckRow(
+									label: CountingStrings.screenLockLabel,
+									value: _screenLock,
+									onChanged: (bool v) {
+										setState(() => _screenLock = v);
+										context.read<SettingsRepository>().setScreenLockEnabled(v);
+									},
+								),
+							),
 					],
 				),
 			],
-		);
-	}
-}
-
-class _CountBadge extends StatelessWidget {
-	const _CountBadge({required this.value});
-
-	final int value;
-
-	@override
-	Widget build(BuildContext context) {
-		return SizedBox(
-			width: 56,
-			child: Text(
-				"$value",
-				textAlign: TextAlign.center,
-				style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white),
+			startButton: SetupStartButton(
+				label: CountingStrings.startButton,
+				onPressed: ClickSound.wrap(context, _start),
 			),
 		);
 	}
