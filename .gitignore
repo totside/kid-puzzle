@@ -56,3 +56,6 @@ CLAUDE.md
 # Node / Rsbuild（service worker build tooling 用）
 node_modules/
 /service/dist/
+
+# 內部規劃文件（不進 git）
+/docs/

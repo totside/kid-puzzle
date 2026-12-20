@@ -31,6 +31,21 @@ class _IoSoundBackend implements SoundBackend {
 	/// channel → 該 channel 最近一次 play 用到的 player（用來支援「停掉舊的」）。
 	final Map<String, AudioPlayer> _channelLastPlayer = <String, AudioPlayer>{};
 
+	/// 單 player 模式載入時量到的長度（[durationOf]）。
+	final Map<String, Duration> _durations = <String, Duration>{};
+
+	@override
+	Duration? durationOf(String assetPath) => _durations[assetPath];
+
+	@override
+	void stopChannel(String channel) {
+		final AudioPlayer? previous = _channelLastPlayer.remove(channel);
+		if (previous == null) return;
+		previous.stop().catchError((Object e) {
+			debugPrint("SoundBackend stopChannel failed: $e");
+		});
+	}
+
 	@override
 	Future<void> load(String assetPath, {bool allowOverlap = false}) async {
 		// 對 audioplayers 的 AssetSource 來說 path 不需要 assets/ 前綴
@@ -63,6 +78,10 @@ class _IoSoundBackend implements SoundBackend {
 			await p.setSource(AssetSource(src));
 			await p.setReleaseMode(ReleaseMode.stop);
 			_singlePlayers[assetPath] = p;
+			try {
+				final Duration? d = await p.getDuration();
+				if (d != null && d > Duration.zero) _durations[assetPath] = d;
+			} catch (_) {}
 		} catch (e) {
 			debugPrint("SoundBackend load failed for $assetPath: $e");
 			await p.dispose();

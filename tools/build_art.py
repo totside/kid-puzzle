@@ -86,6 +86,10 @@ def build_mode_icons() -> None:
 		else:
 			cell = sheet.crop((cx * w // 2, cy * h // 2, (cx + 1) * w // 2, (cy + 1) * h // 2))
 		fit_square(remove_background(cell), 384).save(UI / f"{name}.png", optimize=True)
+	# 選擇題的兩個模式（2026-12 另外畫，單張白底）：聽音找物、看圖選名
+	for name in ("mode_listen", "mode_read"):
+		cell = Image.open(SRC / f"{name}.jpg").convert("RGB")
+		fit_square(remove_background(cell), 384).save(UI / f"{name}.png", optimize=True)
 
 
 def build_mascot() -> None:

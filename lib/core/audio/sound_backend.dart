@@ -45,6 +45,13 @@ abstract class SoundBackend {
 	/// [volume] 0.0 ~ 1.0；預設 1.0（原音量）。
 	void play(String assetPath, {String? channel, double volume = 1.0});
 
+	/// [load] 好的 [assetPath] 有多長；沒載入或量不到回 null。
+	/// 給「播完一句再接下一句」的流程用（[play] 本身不通知播完）。
+	Duration? durationOf(String assetPath);
+
+	/// 停掉 [channel] 上還在播的聲音（沒有就 no-op）。
+	void stopChannel(String channel);
+
 	/// 把記憶體中的音訊 [bytes]（mp3 等）解碼，以 [key] 存起來供 [playAndWait]。
 	/// 成功回 true。目前只有 web 實作（Web Audio）；io 後端回 false。
 	Future<bool> loadBytes(String key, Uint8List bytes);

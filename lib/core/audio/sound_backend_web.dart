@@ -113,6 +113,24 @@ class _WebSoundBackend implements SoundBackend {
 	}
 
 	@override
+	void stopChannel(String channel) {
+		final web.AudioBufferSourceNode? previous = _channelLastSource.remove(channel);
+		if (previous == null) return;
+		try {
+			previous.stop();
+		} catch (_) {
+			// 已 stop / 已 ended 會丟錯，忽略
+		}
+	}
+
+	@override
+	Duration? durationOf(String assetPath) {
+		final web.AudioBuffer? buf = _buffers[assetPath];
+		if (buf == null) return null;
+		return Duration(microseconds: (buf.duration * 1e6).round());
+	}
+
+	@override
 	Future<bool> loadBytes(String key, Uint8List bytes) async {
 		try {
 			// decodeAudioData 會 detach 傳入的 ArrayBuffer，複製一份避免動到呼叫端

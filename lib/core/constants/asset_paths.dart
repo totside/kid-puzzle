@@ -38,6 +38,8 @@ class AssetPaths {
 	static const String modePuzzleIcon = "assets/images/ui/mode_puzzle.png";
 	static const String modeMemoryIcon = "assets/images/ui/mode_memory.png";
 	static const String modeCountingIcon = "assets/images/ui/mode_counting.png";
+	static const String modeListenIcon = "assets/images/ui/mode_listen.png";
+	static const String modeReadIcon = "assets/images/ui/mode_read.png";
 
 	// 音效檔
 	static const String sfxClick = "assets/audio/click.mp3";

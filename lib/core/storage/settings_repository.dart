@@ -1,6 +1,7 @@
 import "package:flutter/foundation.dart";
 import "package:hive_ce/hive.dart";
 
+import "../../features/choice_game/domain/choice_question.dart";
 import "../../features/counting/domain/counting_round.dart";
 import "../../features/puzzle/domain/services/cell_planner.dart";
 
@@ -47,6 +48,12 @@ class SettingsRepository {
 	static const String _kCountingOthersMax = "countingOthersMax";
 	static const String _kCountingGlow = "countingGlow";
 	static const String _kCountingAnswerMode = "countingAnswerMode";
+
+	/// 選擇題遊戲（聽音找物 / 看圖選名）：選項數範圍、誘答選項是否同類別。
+	/// key 前綴是 [ChoiceGameKind.name]，例如 "listenMinOptions"。
+	static String _kChoiceMinOptions(ChoiceGameKind k) => "${k.name}MinOptions";
+	static String _kChoiceMaxOptions(ChoiceGameKind k) => "${k.name}MaxOptions";
+	static String _kChoiceSameCategory(ChoiceGameKind k) => "${k.name}SameCategory";
 
 	/// 各畫面教學流程「最後看過的版本」存檔。
 	/// key 形如 "tutorialVersion.home"、"tutorialVersion.setup"。
@@ -363,6 +370,32 @@ class SettingsRepository {
 			await _box.put(_kCountingAnswerMode, value.name);
 		} catch (e) {
 			debugPrint("SettingsRepository.setCountingAnswerMode failed: $e");
+		}
+	}
+
+	/// 選擇題遊戲：每題選項數範圍（slider 範圍 2~4，預設 2~3）。
+	int choiceMinOptions(ChoiceGameKind k) => _intOr(_kChoiceMinOptions(k), 2);
+	int choiceMaxOptions(ChoiceGameKind k) => _intOr(_kChoiceMaxOptions(k), 3);
+
+	Future<void> setChoiceOptionRange(ChoiceGameKind k, {required int min, required int max}) async {
+		try {
+			await _box.putAll(<String, Object?>{
+				_kChoiceMinOptions(k): min,
+				_kChoiceMaxOptions(k): max,
+			});
+		} catch (e) {
+			debugPrint("SettingsRepository.setChoiceOptionRange failed: $e");
+		}
+	}
+
+	/// 選擇題遊戲：誘答選項跟答案同類別（較難）。預設 false（跨類別）。
+	bool choiceSameCategory(ChoiceGameKind k) => (_box.get(_kChoiceSameCategory(k)) as bool?) ?? false;
+
+	Future<void> setChoiceSameCategory(ChoiceGameKind k, bool value) async {
+		try {
+			await _box.put(_kChoiceSameCategory(k), value);
+		} catch (e) {
+			debugPrint("SettingsRepository.setChoiceSameCategory failed: $e");
 		}
 	}
 

@@ -61,6 +61,15 @@ class VoiceService {
 		_backend.play(assetPath, channel: _voiceChannel);
 	}
 
+	/// 播放 [preloadClip] 載入的語音，回傳的 Future 在大約播完時完成
+	/// （依載入時量到的長度計時；量不到就等 [fallback]）。語音關閉或沒載入時立即完成。
+	Future<void> speakClipAndWait(String assetPath, {Duration fallback = const Duration(seconds: 2)}) {
+		if (!enabled) return Future<void>.value();
+		final Duration? d = _backend.durationOf(assetPath);
+		_backend.play(assetPath, channel: _voiceChannel);
+		return Future<void>.delayed(d ?? fallback);
+	}
+
 	/// 播放「進關卡」語音（隨機抽一個變體）。
 	void speakLevelStart() => _play(VoiceKind.levelStart);
 
@@ -80,10 +89,8 @@ class VoiceService {
 		_backend.play(_assetFor(prefix, index), channel: _voiceChannel);
 	}
 
-	Future<void> stop() async {
-		// 不支援打斷已觸發的 buffer source；新版 backend 沒有 stop API。
-		// 此 method 留著只為 API 對齊；若未來要支援打斷，可加在 [SoundBackend]。
-	}
+	/// 停掉正在唸的語音（[speakClipAndWait] 等著的 Future 不受影響，照原本的長度完成）。
+	Future<void> stop() async => _backend.stopChannel(_voiceChannel);
 
 	Future<void> dispose() => _backend.dispose();
 

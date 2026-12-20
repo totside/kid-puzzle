@@ -3315,6 +3315,347 @@
 					]
 				}
 			]
+		},
+		{
+			"id": "color",
+			"name": "顏色",
+			"sheets": [
+				{
+					"file": "images/sprites/color.webp",
+					"rev": "d7ae2f3e",
+					"rows": 5,
+					"cols": 6,
+					"tile": 340
+				}
+			],
+			"voiceRev": "f0fbec23",
+			"items": [
+				{
+					"id": "it_5a495ce6",
+					"name": "紅色"
+				},
+				{
+					"id": "it_9e2d5cab",
+					"name": "橘色"
+				},
+				{
+					"id": "it_20a41b42",
+					"name": "黃色"
+				},
+				{
+					"id": "it_78429eb6",
+					"name": "綠色"
+				},
+				{
+					"id": "it_daf38470",
+					"name": "藍色"
+				},
+				{
+					"id": "it_df52498f",
+					"name": "紫色"
+				},
+				{
+					"id": "it_39e0175d",
+					"name": "粉紅色"
+				},
+				{
+					"id": "it_d184d5b8",
+					"name": "棕色"
+				},
+				{
+					"id": "it_5568c16f",
+					"name": "黑色"
+				},
+				{
+					"id": "it_2d80ae1c",
+					"name": "白色"
+				},
+				{
+					"id": "it_5996c71f",
+					"name": "灰色"
+				},
+				{
+					"id": "it_c2cd3188",
+					"name": "金色"
+				},
+				{
+					"id": "it_a2d1c950",
+					"name": "銀色"
+				},
+				{
+					"id": "it_e4dea262",
+					"name": "淺藍色"
+				},
+				{
+					"id": "it_aee054e8",
+					"name": "深藍色"
+				},
+				{
+					"id": "it_4e31edbb",
+					"name": "淺綠色"
+				},
+				{
+					"id": "it_1fad5c9c",
+					"name": "墨綠色"
+				},
+				{
+					"id": "it_57a9ed48",
+					"name": "青色"
+				},
+				{
+					"id": "it_c48e7d81",
+					"name": "土黃色"
+				},
+				{
+					"id": "it_f1591cbd",
+					"name": "米色"
+				},
+				{
+					"id": "it_934d4556",
+					"name": "桃紅色"
+				},
+				{
+					"id": "it_8538866c",
+					"name": "暗紅色"
+				},
+				{
+					"id": "it_1ea6d65e",
+					"name": "橘紅色"
+				},
+				{
+					"id": "it_04deb2b0",
+					"name": "卡其色"
+				},
+				{
+					"id": "it_438f4ac3",
+					"name": "古銅色"
+				}
+			],
+			"subcategories": [
+				{
+					"id": "color-common",
+					"name": "常見顏色",
+					"itemIds": [
+						"it_5a495ce6",
+						"it_9e2d5cab",
+						"it_20a41b42",
+						"it_78429eb6",
+						"it_daf38470",
+						"it_df52498f",
+						"it_39e0175d",
+						"it_d184d5b8",
+						"it_5568c16f",
+						"it_2d80ae1c",
+						"it_5996c71f",
+						"it_c2cd3188",
+						"it_a2d1c950"
+					]
+				},
+				{
+					"id": "color-more",
+					"name": "更多顏色",
+					"itemIds": [
+						"it_e4dea262",
+						"it_aee054e8",
+						"it_4e31edbb",
+						"it_1fad5c9c",
+						"it_57a9ed48",
+						"it_c48e7d81",
+						"it_f1591cbd",
+						"it_934d4556",
+						"it_8538866c",
+						"it_1ea6d65e",
+						"it_04deb2b0",
+						"it_438f4ac3"
+					]
+				}
+			]
+		},
+		{
+			"id": "shape",
+			"name": "形狀",
+			"sheets": [
+				{
+					"file": "images/sprites/shape.webp",
+					"rev": "2e627fe9",
+					"rows": 5,
+					"cols": 6,
+					"tile": 340
+				}
+			],
+			"voiceRev": "131f99e4",
+			"items": [
+				{
+					"id": "it_8527a7ff",
+					"name": "圓形"
+				},
+				{
+					"id": "it_3ffbf62a",
+					"name": "正方形"
+				},
+				{
+					"id": "it_0a876c1b",
+					"name": "三角形"
+				},
+				{
+					"id": "it_8e1d6bf4",
+					"name": "長方形"
+				},
+				{
+					"id": "it_37fe409b",
+					"name": "橢圓形"
+				},
+				{
+					"id": "it_ce8122fe",
+					"name": "菱形"
+				},
+				{
+					"id": "it_4ea7857d",
+					"name": "星形"
+				},
+				{
+					"id": "it_ae0bfaf1",
+					"name": "愛心形"
+				},
+				{
+					"id": "it_eb5a3eb9",
+					"name": "半圓形"
+				},
+				{
+					"id": "it_582bc0f2",
+					"name": "五邊形"
+				},
+				{
+					"id": "it_c1f89572",
+					"name": "六邊形"
+				},
+				{
+					"id": "it_9a75ad75",
+					"name": "梯形"
+				},
+				{
+					"id": "it_e6825cda",
+					"name": "平行四邊形"
+				},
+				{
+					"id": "it_ba70bdeb",
+					"name": "八邊形"
+				},
+				{
+					"id": "it_3e947c43",
+					"name": "扇形"
+				},
+				{
+					"id": "it_46057208",
+					"name": "十字形"
+				},
+				{
+					"id": "it_0636987f",
+					"name": "新月形"
+				},
+				{
+					"id": "it_cde8081f",
+					"name": "箭頭形"
+				},
+				{
+					"id": "it_bbf202ff",
+					"name": "水滴形"
+				},
+				{
+					"id": "it_3018532d",
+					"name": "雲朵形"
+				},
+				{
+					"id": "it_c7718739",
+					"name": "閃電形"
+				},
+				{
+					"id": "it_6bdd2442",
+					"name": "環形"
+				},
+				{
+					"id": "it_fc574572",
+					"name": "花朵形"
+				},
+				{
+					"id": "it_8702f688",
+					"name": "球體"
+				},
+				{
+					"id": "it_20bf2403",
+					"name": "正方體"
+				},
+				{
+					"id": "it_00676fd2",
+					"name": "長方體"
+				},
+				{
+					"id": "it_09b1d1c6",
+					"name": "圓柱體"
+				},
+				{
+					"id": "it_28499583",
+					"name": "圓錐體"
+				},
+				{
+					"id": "it_72052388",
+					"name": "四角錐"
+				},
+				{
+					"id": "it_afe3b3f4",
+					"name": "三角柱"
+				}
+			],
+			"subcategories": [
+				{
+					"id": "shape-basic",
+					"name": "基本形狀",
+					"itemIds": [
+						"it_8527a7ff",
+						"it_3ffbf62a",
+						"it_0a876c1b",
+						"it_8e1d6bf4",
+						"it_37fe409b",
+						"it_ce8122fe",
+						"it_4ea7857d",
+						"it_ae0bfaf1",
+						"it_eb5a3eb9",
+						"it_582bc0f2",
+						"it_c1f89572",
+						"it_9a75ad75"
+					]
+				},
+				{
+					"id": "shape-more",
+					"name": "更多形狀",
+					"itemIds": [
+						"it_e6825cda",
+						"it_ba70bdeb",
+						"it_3e947c43",
+						"it_46057208",
+						"it_0636987f",
+						"it_cde8081f",
+						"it_bbf202ff",
+						"it_3018532d",
+						"it_c7718739",
+						"it_6bdd2442",
+						"it_fc574572"
+					]
+				},
+				{
+					"id": "shape-3d",
+					"name": "立體形狀",
+					"itemIds": [
+						"it_8702f688",
+						"it_20bf2403",
+						"it_00676fd2",
+						"it_09b1d1c6",
+						"it_28499583",
+						"it_72052388",
+						"it_afe3b3f4"
+					]
+				}
+			]
 		}
 	]
 }

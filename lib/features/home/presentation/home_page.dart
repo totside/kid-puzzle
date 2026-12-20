@@ -63,6 +63,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
 		_ModeCard.puzzleIcon,
 		_ModeCard.memoryIcon,
 		_ModeCard.countingIcon,
+		AssetPaths.modeListenIcon,
+		AssetPaths.modeReadIcon,
 	];
 
 	/// 首頁圖片是否已預先解碼（只在第一次進首頁時做）
@@ -180,11 +182,14 @@ class _HomePageState extends State<HomePage> with RouteAware {
 			// Android 有新版時加小紅點（不跳對話框，首頁是小朋友在點的）
 			showBadge: context.watch<UpdateChecker>().hasUpdate,
 		);
-		// 模式卡片一律排成 2 × 2。卡片大小同時受寬、高限制：上下留給齒輪與標題、左右留邊。
+		// 模式卡片：直向 2 欄 × 3 列、橫向 3 欄 × 2 列。卡片大小同時受寬、高限制：
+		// 上下留給齒輪與標題、左右留邊。
 		final Size screen = MediaQuery.sizeOf(context);
 		final EdgeInsets safe = MediaQuery.paddingOf(context);
-		final bool landscapePhone =
-				screen.width > screen.height && screen.shortestSide < 600;
+		final bool portrait = screen.height > screen.width;
+		final int columns = portrait ? 2 : 3;
+		final int rows = portrait ? 3 : 2;
+		final bool landscapePhone = !portrait && screen.shortestSide < 600;
 		// 左下角的吉祥物
 		final double mascotHeight = landscapePhone
 				? (screen.height * 0.42).clamp(110.0, 200.0)
@@ -196,24 +201,36 @@ class _HomePageState extends State<HomePage> with RouteAware {
 			mascotHeight: mascotHeight,
 			preferredU: landscapePhone ? 0.12 : 0.15,
 			// 直向時卡片下方空間有限，盡量站在地毯靠下的地方，免得被卡片擋住
-			rugDepth: screen.height > screen.width ? 0.8 : 0.35,
+			rugDepth: portrait ? 0.8 : 0.35,
 		);
 		final double gap = landscapePhone ? 14 : _gap;
-		final double availW = screen.width - safe.horizontal - 2 * _sideMargin;
-		final double availH = screen.height - safe.vertical - _topBottomReserve;
-		final double cardHeight = math.min(
-			(availW - gap) / (2 * _ModeCard.aspect),
-			(availH - gap) / 2,
-		).clamp(90.0, 210.0);
-		// 卡片區整個畫面置中；橫向時若會壓到吉祥物，就往右推到剛好避開（SafeArea 內的座標）
-		final double cardsWidth = 2 * cardHeight * _ModeCard.aspect + gap;
 		final double contentWidth = screen.width - safe.horizontal;
 		final double mascotRight = placement.left + mascotWidth - safe.left + 8;
-		final double leftReserve = screen.width > screen.height
-				? math.max(0, 2 * mascotRight + cardsWidth - contentWidth)
+		// 直向時卡片排在吉祥物上方（三列卡片會一路排到地毯，壓到吉祥物）：
+		// 卡片區的下緣留到吉祥物頭頂（SafeArea 內、從下方算起）
+		final double portraitBottom = portrait
+				? math.max(_topBottomReserve / 2, screen.height - safe.bottom - placement.top + 8)
 				: 0;
-		const int columns = 2;
-		const int rows = 2;
+		final double availH = portrait
+				? screen.height - safe.vertical - _topBottomReserve / 2 - portraitBottom
+				: screen.height - safe.vertical - _topBottomReserve;
+		double cardHeightFor(double availW) => math.min(
+			(availW - (columns - 1) * gap) / (columns * _ModeCard.aspect),
+			(availH - (rows - 1) * gap) / rows,
+		).clamp(80.0, 210.0);
+		double cardHeight = cardHeightFor(contentWidth - 2 * _sideMargin);
+		double cardsWidth = columns * cardHeight * _ModeCard.aspect + (columns - 1) * gap;
+		// 卡片區整個畫面置中；橫向時若會壓到吉祥物，就往右推到剛好避開（SafeArea 內的座標）。
+		// 推到右邊仍放不下時，縮小卡片到吉祥物右邊的空間放得下為止。
+		double leftReserve = 0;
+		if (!portrait) {
+			leftReserve = math.max(0, 2 * mascotRight + cardsWidth - contentWidth);
+			if (mascotRight + cardsWidth > contentWidth - _sideMargin) {
+				cardHeight = cardHeightFor(contentWidth - mascotRight - _sideMargin);
+				cardsWidth = columns * cardHeight * _ModeCard.aspect + (columns - 1) * gap;
+				leftReserve = math.max(0, 2 * mascotRight + cardsWidth - contentWidth);
+			}
+		}
 		Widget card(String label, String icon, String route) => _ModeCard(
 					label: label,
 					iconAsset: icon,
@@ -226,6 +243,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
 			card(HomeStrings.startMemoryGame, _ModeCard.memoryIcon, AppRoutes.memoryGameSetup),
 			// 瀏覽器不支援 3D 時照樣顯示，進去後提示升級（見 CountingPage）
 			card(HomeStrings.startCounting, _ModeCard.countingIcon, AppRoutes.countingSetup),
+			card(HomeStrings.startListen, AssetPaths.modeListenIcon, AppRoutes.listenGameSetup),
+			card(HomeStrings.startRead, AssetPaths.modeReadIcon, AppRoutes.readGameSetup),
 		];
 		final Widget modeButtons = Column(
 			mainAxisSize: MainAxisSize.min,
@@ -293,9 +312,11 @@ class _HomePageState extends State<HomePage> with RouteAware {
 										),
 									),
 									// 中央：模式按鈕。教學氣泡高亮整排按鈕、文案不綁特定模式。
-									// 橫向手機時置中於吉祥物右邊的區域。
+									// 橫向時置中於吉祥物右邊的區域，直向時置中於吉祥物上方的區域。
 									Positioned.fill(
 										left: leftReserve,
+										top: portrait ? _topBottomReserve / 2 : 0,
+										bottom: portraitBottom,
 										child: Center(
 											child: TutorialShowcase(
 												builder: (_) => Showcase.withWidget(

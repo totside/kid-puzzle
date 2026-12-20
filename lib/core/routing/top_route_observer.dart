@@ -29,6 +29,10 @@ class TopRouteObserver extends NavigatorObserver {
 			name == AppRoutes.insetPuzzle ||
 			name == AppRoutes.counting ||
 			name == AppRoutes.countingSetup ||
+			name == AppRoutes.listenGameSetup ||
+			name == AppRoutes.listenGame ||
+			name == AppRoutes.readGameSetup ||
+			name == AppRoutes.readGame ||
 			name.startsWith(AppRoutes.parentHome);
 
 	@override

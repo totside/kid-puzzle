@@ -22,6 +22,8 @@ class HomeStrings {
 	static const String startMultiPuzzle = "多片拼圖";
 	static const String startMemoryGame = "記憶遊戲";
 	static const String startCounting = "練習數數";
+	static const String startListen = "聽音找物";
+	static const String startRead = "看圖選名";
 
 	// 教學 ----
 	static const String welcomeMessage = "歡迎來到《童行動動腦》！"
@@ -115,6 +117,29 @@ class MemoryStrings {
 			"如果圖案一樣就會唸出名稱並消失；不一樣的話會自動翻回去。"
 			"把卡片全部消掉就過關囉！"
 			"長壓右上角的關閉圖示即可退出。";
+}
+
+/// 選擇題遊戲（聽音找物、看圖選名）。
+class ChoiceStrings {
+	const ChoiceStrings._();
+
+	static const String rangeTitle = "選擇選項數範圍";
+	static const String sameCategoryLabel = "選項都是同一類（較難）";
+	static const String screenLockLabel = "鎖定畫面";
+	static const String startButton = "開始";
+	static const String noCategoryTitle = "沒有可用的素材";
+	static const String noCategoryDesc = "請先在「家長區 → 素材管理」"
+			"勾選至少一個素材類別。";
+	static const String readNoCategoryDesc = "請先在「家長區 → 素材管理」"
+			"勾選至少一個數字、注音、字母以外的素材類別。";
+	static const String ok = "好";
+
+	// 教學 ----
+	static const String rangeTutorial = "在這邊可以選擇每一題有幾個選項，"
+			"會隨機從範圍中選一個～";
+	static const String sameCategoryTutorial = "勾選的話，其他選項會跟答案同一類"
+			"（例如都是水果），比較難；不勾的話會從不同類別挑選。";
+	static const String screenLockTutorial = SetupStrings.screenLockTutorial;
 }
 
 /// 練習數數。
@@ -387,6 +412,16 @@ String _buildPreheatCharSet() {
 		CountingStrings.glowTutorial,
 		CountingStrings.gameTutorialAuto,
 		CountingStrings.gameTutorialChoose,
+		// ChoiceStrings
+		HomeStrings.startListen,
+		HomeStrings.startRead,
+		ChoiceStrings.rangeTitle,
+		ChoiceStrings.sameCategoryLabel,
+		ChoiceStrings.noCategoryTitle,
+		ChoiceStrings.noCategoryDesc,
+		ChoiceStrings.readNoCategoryDesc,
+		ChoiceStrings.rangeTutorial,
+		ChoiceStrings.sameCategoryTutorial,
 		HomeStrings.startCounting,
 		// ParentStrings
 		ParentStrings.homeTitle,

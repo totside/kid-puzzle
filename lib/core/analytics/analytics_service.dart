@@ -78,6 +78,8 @@ class AnalyticsService {
 	static const String gameModePuzzle = "puzzle";
 	static const String gameModeInset = "inset";
 	static const String gameModeMemory = "memory";
+	static const String gameModeListen = "listen";
+	static const String gameModeRead = "read";
 
 	Future<void> _logLevelEvent(String name, Map<String, Object?> params) =>
 			_log(name, params);
@@ -205,20 +207,22 @@ class AnalyticsService {
 /// `level_complete` 或 `level_exit`（先到先送）。
 ///
 /// 共通參數（建構時給定、三個事件都帶）：
-/// - `game_mode`：puzzle / inset / memory
-/// - `piece_count`：這一局的片數（多片拼圖 = 拼片、嵌入拼圖 = 物件、記憶遊戲 = 卡片張數）
+/// - `game_mode`：puzzle / inset / memory / listen / read
+/// - `piece_count`：這一局的片數（多片拼圖 = 拼片、嵌入拼圖 = 物件、記憶遊戲 = 卡片張數、
+///   選擇題 = 選項數；選擇題每一題算一關）
 /// - `level_index`：這次進入該模式後的第幾關（從 1 起算）
 /// - `range_min` / `range_max`：家長設定的範圍（多片拼圖 / 嵌入拼圖 = 片數、
-///   記憶遊戲 = 組數）
+///   記憶遊戲 = 組數、選擇題 = 選項數）
 /// - `screen_lock`：是否啟用鎖定畫面
 /// - 各模式專屬：`cut_mode`、`hint_enabled`、`rotation_enabled`（多片拼圖）、
 ///   `similar_allowed`（嵌入拼圖）、`category`（嵌入拼圖 / 記憶遊戲）、
-///   `pair_count`（記憶遊戲）
+///   `pair_count`（記憶遊戲）、`same_category`（選擇題）
 ///
 /// complete / exit 另帶：
 /// - `duration_sec`
 /// - `drop_miss_count`：放下但沒吸附的次數（多片拼圖 / 嵌入拼圖）
 /// - `flip_count` / `mismatch_count`：有效翻牌 / 配對失敗次數（記憶遊戲）
+/// - `mismatch_count`：點錯的次數（選擇題）
 ///
 /// 2026-11 以前的 level_* 事件沒有 game_mode，一律是多片拼圖。
 class LevelTracker {
@@ -250,7 +254,7 @@ class LevelTracker {
 	/// 有效翻牌次數（記憶遊戲；點到已翻開 / 已配對 / 鎖定中的卡不算）。
 	int flipCount = 0;
 
-	/// 配對失敗次數（記憶遊戲）。
+	/// 配對失敗次數（記憶遊戲）；選擇題遊戲是點錯的次數。
 	int mismatchCount = 0;
 
 	/// 是否還在進行中（尚未送出 complete / exit）。
@@ -273,7 +277,9 @@ class LevelTracker {
 			if (mode == AnalyticsService.gameModeMemory) ...<String, Object?>{
 				"flip_count": flipCount,
 				"mismatch_count": mismatchCount,
-			} else
+			} else if (mode == AnalyticsService.gameModeListen || mode == AnalyticsService.gameModeRead)
+				"mismatch_count": mismatchCount
+			else
 				"drop_miss_count": dropMissCount,
 		});
 	}

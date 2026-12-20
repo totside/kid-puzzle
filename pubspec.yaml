@@ -76,6 +76,7 @@ flutter:
     - assets/audio/
     - assets/audio/voice/
     - assets/audio/voice/counting/
+    - assets/audio/voice/choice/
     - assets/audio/sprites/
     - assets/data/
     # 3D 模型（.fsceneb）、材質、描邊 shader：不直接打包，由 hook/build.dart 寫進

@@ -50,6 +50,10 @@ class BackgroundPriorityRouteObserver
 			case AppRoutes.insetPuzzleSetup:
 			case AppRoutes.memoryGame:
 			case AppRoutes.memoryGameSetup:
+			case AppRoutes.listenGame:
+			case AppRoutes.listenGameSetup:
+			case AppRoutes.readGame:
+			case AppRoutes.readGameSetup:
 			case AppRoutes.parentSprites:
 			case AppRoutes.parentSpritesDetail:
 				return DownloadPriority.sprite;

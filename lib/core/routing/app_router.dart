@@ -1,5 +1,8 @@
 import "package:flutter/material.dart";
 
+import "../../features/choice_game/domain/choice_question.dart";
+import "../../features/choice_game/presentation/choice_game_page.dart";
+import "../../features/choice_game/presentation/choice_game_setup_page.dart";
 import "../../features/counting/presentation/counting_page.dart";
 import "../../features/counting/presentation/counting_setup_page.dart";
 import "../../features/home/presentation/home_page.dart";
@@ -31,6 +34,10 @@ class AppRoutes {
 	static const String memoryGame = "/memory";
 	static const String countingSetup = "/counting/setup";
 	static const String counting = "/counting";
+	static const String listenGameSetup = "/listen/setup";
+	static const String listenGame = "/listen";
+	static const String readGameSetup = "/read/setup";
+	static const String readGame = "/read";
 	static const String parentHome = "/parent";
 	static const String parentGallery = "/parent/gallery";
 	static const String parentGalleryDetail = "/parent/gallery/detail";
@@ -63,6 +70,12 @@ class AppRouter {
 		AppRoutes.memoryGame: (BuildContext context) => const MemoryGamePage(),
 		AppRoutes.countingSetup: (BuildContext context) => const CountingSetupPage(),
 		AppRoutes.counting: (BuildContext context) => const CountingPage(),
+		AppRoutes.listenGameSetup: (BuildContext context) =>
+				const ChoiceGameSetupPage(kind: ChoiceGameKind.listen),
+		AppRoutes.listenGame: (BuildContext context) => const ChoiceGamePage(kind: ChoiceGameKind.listen),
+		AppRoutes.readGameSetup: (BuildContext context) =>
+				const ChoiceGameSetupPage(kind: ChoiceGameKind.read),
+		AppRoutes.readGame: (BuildContext context) => const ChoiceGamePage(kind: ChoiceGameKind.read),
 		AppRoutes.parentSprites: (BuildContext context) => const ParentTheme(child: SpritesPage()),
 		AppRoutes.parentSpritesDetail: (BuildContext context) =>
 				const ParentTheme(child: SpritesDetailPage()),
