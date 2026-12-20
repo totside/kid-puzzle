@@ -296,6 +296,11 @@
 
        網址加 `?coi-debug` 會在左下角顯示隔離狀態與跨域資源載入失敗紀錄（實機除錯用）。 -->
   <script>
+    // 正式網站以外（本機、tunnel-gateway 預覽）不送 GA，避免開發流量混進報表。
+    // gtag 認得這個旗標；Dart 端的 AnalyticsService.init 也會跳過，兩邊的網域要一致。
+    if (location.hostname !== "totside.github.io") window["ga-disable-G-VWMRLEQHPG"] = true;
+  </script>
+  <script>
     (function () {
       // 1. Feature detect：缺以下任一者就視為過舊、顯示遮罩並停止後續載入
       //    （含 SW 註冊與 spinner 更新）：

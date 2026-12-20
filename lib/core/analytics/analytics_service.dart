@@ -21,8 +21,13 @@ class AnalyticsService {
 	/// 接到 Navigator → 換頁自動送 screen_view（見 [_ScreenViewObserver]）。
 	NavigatorObserver? _observer;
 
+	/// 正式網站的網域；網頁版在其他網域（本機、tunnel-gateway 預覽）一律不送 GA，避免開發流量混進報表。
+	/// web/index.html 另外設了 gtag 的 ga-disable 旗標，兩邊要一致。
+	static const String productionHost = "totside.github.io";
+
 	/// 必須在 [Firebase.initializeApp] 之後呼叫。失敗一律靜默吞掉。
 	void init() {
+		if (kIsWeb && Uri.base.host != productionHost) return;
 		try {
 			_ga = FirebaseAnalytics.instance;
 			_observer = _ScreenViewObserver(_ga!);
