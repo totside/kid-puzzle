@@ -16,6 +16,13 @@ Future<void> requestFullscreenLandscape() => requestFullscreenLandscapeImpl();
 /// 啟動時呼叫一次；其他平台 no-op。家長區由 `TopRouteObserver` 暫停。
 void installAutoFullscreen() => installAutoFullscreenImpl();
 
+/// 網頁版把 Audio Session 設成 `playback`（`navigator.audioSession.type`）。
+///
+/// iPhone Safari 的 Web Audio 預設跟著側邊的靜音開關靜音，很多家長不知道，
+/// 聽音找物等要靠聲音的遊戲就會「完全沒聲音」。設成 playback 後像影片一樣照常發聲。
+/// 不支援的瀏覽器（Safari 16 以前、其他瀏覽器）沒有這個屬性，維持原狀。其他平台 no-op。
+void installPlaybackAudioSession() => installPlaybackAudioSessionImpl();
+
 /// 暫停 / 恢復 [installAutoFullscreen] 的行為。
 void setAutoFullscreenPaused(bool paused) => setAutoFullscreenPausedImpl(paused);
 

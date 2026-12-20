@@ -190,18 +190,14 @@ class _HomePageState extends State<HomePage> with RouteAware {
 		final int columns = portrait ? 2 : 3;
 		final int rows = portrait ? 3 : 2;
 		final bool landscapePhone = !portrait && screen.shortestSide < 600;
-		// 左下角的吉祥物
-		final double mascotHeight = landscapePhone
-				? (screen.height * 0.42).clamp(110.0, 200.0)
-				: (screen.shortestSide * 0.3).clamp(120.0, 240.0);
+		// 左下角的吉祥物：只看短邊，同一台裝置轉向前後一樣大
+		final double mascotHeight = (screen.shortestSide * 0.42).clamp(110.0, 240.0);
 		final double mascotWidth = mascotHeight * _mascotAspect;
 		final _MascotPlacement placement = _MascotPlacement.compute(
 			screen: screen,
 			safe: safe,
 			mascotHeight: mascotHeight,
 			preferredU: landscapePhone ? 0.12 : 0.15,
-			// 直向時卡片下方空間有限，盡量站在地毯靠下的地方，免得被卡片擋住
-			rugDepth: portrait ? 0.8 : 0.35,
 		);
 		final double gap = landscapePhone ? 14 : _gap;
 		final double contentWidth = screen.width - safe.horizontal;
@@ -268,7 +264,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
 			body: DecoratedBox(
 				// 背景是 1:1 的房間插圖（牆角視角），依畫面比例裁切：橫向取中間偏下的
 				// 橫條（窗戶、玩具櫃、地墊都看得到），直向取中間的直條。
-				// 垂直位置由 _MascotPlacement 決定：橫向時必要時往下裁，讓吉祥物的腳踩得到地毯。
+				// 垂直位置由 _MascotPlacement 決定：橫向時必要時往下裁，讓吉祥物的腳踩得到地板。
 				decoration: BoxDecoration(
 					image: DecorationImage(
 						image: const AssetImage(_backgroundAsset),
@@ -278,7 +274,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
 				),
 				child: Stack(
 					children: <Widget>[
-						// 左下：吉祥物站在地毯上，開心地往右上看著模式卡片（純裝飾，不接收點擊）。
+						// 左下：吉祥物站在地板上，開心地往右上看著模式卡片（純裝飾，不接收點擊）。
 						// 位置以整個畫面為座標（跟背景圖一致），不在 SafeArea 裡。
 						Positioned(
 							left: placement.left,
@@ -467,9 +463,13 @@ class _ModeCard extends StatelessWidget {
 	}
 }
 
-/// 吉祥物的位置與背景圖的垂直裁切：讓吉祥物的腳踩在背景插圖的地毯上，且整隻都在畫面內。
+/// 吉祥物的位置與背景圖的垂直裁切：讓吉祥物的腳踩在背景插圖的地板上（地毯或木地板都可以），
+/// 且整隻都在畫面內。
 ///
-/// 背景是 1:1 的插圖，以 `BoxFit.cover` 鋪滿畫面（邊長 = 畫面長邊）；地毯的範圍用插圖上的
+/// 腳盡量放在畫面最下方（影子剛好不超出畫面），卡片能用的空間最多；那個位置如果還在牆上
+/// （畫面非常扁時），才把背景往下裁，讓腳踩到地板。
+///
+/// 背景是 1:1 的插圖，以 `BoxFit.cover` 鋪滿畫面（邊長 = 畫面長邊）；地板的範圍用插圖上的
 /// 比例座標描述（u 往右、v 往下，0～1）。座標都以整個畫面為準（不扣 SafeArea）。
 class _MascotPlacement {
 	const _MascotPlacement({required this.left, required this.top, required this.backgroundAlignY});
@@ -480,7 +480,7 @@ class _MascotPlacement {
 	/// 背景圖的 `Alignment.y`：橫向時決定裁切的上下位置
 	final double backgroundAlignY;
 
-	/// 背景平常的垂直位置（中間偏下，窗戶、玩具櫃、地毯都看得到）；腳踩不到地毯時才再往下
+	/// 背景平常的垂直位置（中間偏下，窗戶、玩具櫃、地毯都看得到）；腳踩不到地板時才再往下
 	static const double _defaultAlignY = 0.2;
 
 	/// 吉祥物圖上的「腳底中心」（比例座標；圖的最下方是影子）
@@ -492,7 +492,6 @@ class _MascotPlacement {
 		required EdgeInsets safe,
 		required double mascotHeight,
 		required double preferredU,
-		required double rugDepth,
 	}) {
 		final double w = screen.width;
 		final double h = screen.height;
@@ -503,20 +502,23 @@ class _MascotPlacement {
 		// 腳的位置：盡量靠左，但整隻要在畫面（與左側安全區）內
 		final double minU = (hOffset + safe.left + 4 + _footX * mascotWidth) / side;
 		final double u = math.max(preferredU, minU).clamp(0.0, 0.5);
-		final ({double top, double bottom}) rug = _rugSpan(u);
-		// rugDepth：站在地毯上下範圍的哪個位置（0 = 上緣、1 = 下緣）。橫向站偏上，
-		// 需要往下裁的量比較少；直向站偏下，離卡片遠一點
-		final double v = rug.top + (rug.bottom - rug.top) * rugDepth;
+		// 腳在畫面上最低能到哪裡：腳下的影子不超出畫面底
+		final double lowestFootY = h - safe.bottom - 2 - (1 - _footY) * mascotHeight;
+		final double floorTop = _floorTop(u);
 
 		double alignY = _defaultAlignY;
 		double vOffset = 0;
 		if (side > h) {
-			// 橫向：腳要落在畫面內，且腳下的影子不超出畫面底
-			final double bottomLimit = h - safe.bottom - 2;
-			final double needed = v * side + (1 - _footY) * mascotHeight - bottomLimit;
-			alignY = (2 * needed / (side - h) - 1).clamp(_defaultAlignY, 1.0);
+			// 橫向：照平常的裁切，腳放到最低處還在牆上的話，才把背景往下裁到剛好踩到地板
 			vOffset = (side - h) * (alignY + 1) / 2;
+			if ((lowestFootY + vOffset) / side < floorTop) {
+				final double needed = floorTop * side - lowestFootY;
+				alignY = (2 * needed / (side - h) - 1).clamp(_defaultAlignY, 1.0);
+				vOffset = (side - h) * (alignY + 1) / 2;
+			}
 		}
+		// 腳的插圖座標：夾在地板範圍內（插圖最下緣以下沒有東西）
+		final double v = ((lowestFootY + vOffset) / side).clamp(floorTop, 0.99);
 		final double footScreenY = v * side - vOffset;
 		final double top = math.min(
 			footScreenY - _footY * mascotHeight,
@@ -526,12 +528,7 @@ class _MascotPlacement {
 		return _MascotPlacement(left: left, top: top, backgroundAlignY: alignY);
 	}
 
-	/// 背景插圖上，地毯在 u 這條垂直線上的上下範圍（依插圖目測的折線近似）。
-	/// 地毯左角約在 (0.07, 0.82)，上緣往右上升到 (0.20, 0.725) 後大致水平，
-	/// 下緣往右下到 (0.40, 0.99)。
-	static ({double top, double bottom}) _rugSpan(double u) {
-		final double t = ((u - 0.07) / 0.13).clamp(0.0, 1.0);
-		final double b = ((u - 0.07) / 0.33).clamp(0.0, 1.0);
-		return (top: 0.82 - 0.095 * t, bottom: 0.82 + 0.17 * b);
-	}
+	/// 背景插圖上，u 這條垂直線的地板上緣（左牆踢腳板的下緣，依插圖目測）：
+	/// 左邊 (0, 0.745) 往右上升到牆角 (0.5, 0.665)，再往下加一點，讓腳站在踢腳板前面。
+	static double _floorTop(double u) => 0.745 - 0.16 * u.clamp(0.0, 0.5) + 0.015;
 }

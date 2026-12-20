@@ -26,6 +26,8 @@ import "firebase_options.dart";
 
 Future<void> main() async {
 	WidgetsFlutterBinding.ensureInitialized();
+	// Web（iPhone Safari）：音訊不受側邊靜音開關影響，要在建立 AudioContext 之前設定
+	installPlaybackAudioSession();
 
 	// Firebase 初始化（含 Analytics）。失敗不擋啟動 — 應用本身不依賴 Firebase。
 	try {

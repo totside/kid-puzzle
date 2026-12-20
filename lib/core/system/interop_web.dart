@@ -291,3 +291,13 @@ String? webLaunchModeImpl() => _isStandalone() ? "pwa" : "browser";
 		return null;
 	}
 }
+
+// ===== Audio Session =====
+
+void installPlaybackAudioSessionImpl() {
+	try {
+		final JSObject navigator = web.window.navigator as JSObject;
+		if (!navigator.has("audioSession")) return;
+		navigator.getProperty<JSObject>("audioSession".toJS).setProperty("type".toJS, "playback".toJS);
+	} catch (_) {}
+}

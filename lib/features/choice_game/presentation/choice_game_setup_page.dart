@@ -117,9 +117,17 @@ class _ChoiceGameSetupPageState extends State<ChoiceGameSetupPage> {
 	Widget build(BuildContext context) {
 		final bool listen = widget.kind == ChoiceGameKind.listen;
 		final SettingsRepository repo = context.read<SettingsRepository>();
+		// 語音關閉時：聽音找物沒辦法出題，鎖住「開始」；看圖選名還能玩，只提醒
+		final bool voiceOff = !repo.voiceEnabled;
 		return SetupScaffold(
 			title: listen ? HomeStrings.startListen : HomeStrings.startRead,
 			iconAsset: listen ? AssetPaths.modeListenIcon : AssetPaths.modeReadIcon,
+			notice: voiceOff
+					? SetupNotice(
+						icon: Icons.voice_over_off_rounded,
+						text: listen ? ChoiceStrings.listenVoiceOff : ChoiceStrings.readVoiceOff,
+					)
+					: null,
 			ranges: <Widget>[
 				_tutorialWrap(
 					key: _tutorialRangeKey,
@@ -173,7 +181,7 @@ class _ChoiceGameSetupPageState extends State<ChoiceGameSetupPage> {
 			],
 			startButton: SetupStartButton(
 				label: ChoiceStrings.startButton,
-				onPressed: ClickSound.wrap(context, () {
+				onPressed: voiceOff && listen ? null : ClickSound.wrap(context, () {
 					Navigator.of(context).pushReplacementNamed(
 						listen ? AppRoutes.listenGame : AppRoutes.readGame,
 						arguments: ChoiceGameArguments(

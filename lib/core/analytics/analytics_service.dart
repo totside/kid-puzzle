@@ -169,6 +169,9 @@ class AnalyticsService {
 
 	// ===== 家長頁 =====
 
+	/// 家長頁點下「使用說明」項目（開官網說明頁前送出）。
+	Future<void> logGuideOpened() => _log("guide_opened", <String, Object?>{});
+
 	/// 家長頁點下「請作者喝咖啡」項目（外連跳轉前送出）。
 	Future<void> logTipJarOpened() => _log("tip_jar_opened", <String, Object?>{});
 

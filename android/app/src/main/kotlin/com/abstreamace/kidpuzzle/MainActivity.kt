@@ -3,6 +3,7 @@ package com.abstreamace.kidpuzzle
 import android.app.ActivityManager
 import android.content.Context
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.os.Bundle
 import android.view.Surface
 import android.view.WindowManager
@@ -25,6 +26,8 @@ import io.flutter.plugin.common.MethodChannel
  *   回傳 started / already_running / browser / failed（見 [UpdateDownloader]）。
  * - `getDisplayRotation`：螢幕相對自然方向的旋轉角度（0 / 90 / 180 / 270，裝置逆時針轉 90° 為 90）。
  *   方向改變時原生端也會主動呼叫 Dart 的 `displayRotation`（參數同上），讓遊戲頁知道手機往哪邊轉。
+ * - `getMediaVolume`：媒體音量（STREAM_MUSIC，音效與語音都走這條），0 表示靜音；取不到回 -1。
+ *   聽音找物等要靠聲音的遊戲用來提示「請把音量調大」。
  */
 class MainActivity : FlutterActivity() {
 
@@ -78,6 +81,16 @@ class MainActivity : FlutterActivity() {
 				}
 
 				"getDisplayRotation" -> result.success(displayRotationDegrees())
+
+				"getMediaVolume" -> {
+					val volume = try {
+						(getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+							.getStreamVolume(AudioManager.STREAM_MUSIC)
+					} catch (_: Throwable) {
+						-1
+					}
+					result.success(volume)
+				}
 
 				else -> result.notImplemented()
 			}

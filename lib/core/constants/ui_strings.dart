@@ -133,6 +133,11 @@ class ChoiceStrings {
 	static const String readNoCategoryDesc = "請先在「家長區 → 素材管理」"
 			"勾選至少一個數字、注音、字母以外的素材類別。";
 	static const String ok = "好";
+	static const String listenVoiceOff = "聽音找物要用聲音出題，"
+			"請到「家長區」開啟「語音提示」才能開始。";
+	static const String readVoiceOff = "「語音提示」目前關閉，點選項時不會唸出名稱；"
+			"可以到「家長區」開啟。";
+	static const String volumeMuted = "目前是靜音，請把音量調大";
 
 	// 教學 ----
 	static const String rangeTutorial = "在這邊可以選擇每一題有幾個選項，"
@@ -219,6 +224,10 @@ class ParentStrings {
 	static const String bigKidMode = "大朋友模式";
 	static const String bigKidModeSubtitle =
 			"拼圖片數 20~300、邊框變細、不再需要長按";
+
+	static const String guide = "使用說明";
+	static const String guideSubtitle = "到童行官網看各個遊戲的玩法與設定";
+	static const String guideUrl = "https://totside.github.io/guide/kid-puzzle/";
 
 	static const String tipJar = "請作者喝咖啡";
 	static const String tipJarSubtitle = "自由打賞～";
@@ -420,11 +429,16 @@ String _buildPreheatCharSet() {
 		ChoiceStrings.noCategoryTitle,
 		ChoiceStrings.noCategoryDesc,
 		ChoiceStrings.readNoCategoryDesc,
+		ChoiceStrings.listenVoiceOff,
+		ChoiceStrings.readVoiceOff,
+		ChoiceStrings.volumeMuted,
 		ChoiceStrings.rangeTutorial,
 		ChoiceStrings.sameCategoryTutorial,
 		HomeStrings.startCounting,
 		// ParentStrings
 		ParentStrings.homeTitle,
+		ParentStrings.guide,
+		ParentStrings.guideSubtitle,
 		ParentStrings.sectionContent,
 		ParentStrings.sectionSystem,
 		ParentStrings.gallery,

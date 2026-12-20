@@ -19,6 +19,7 @@ class SetupScaffold extends StatelessWidget {
 		required this.ranges,
 		required this.options,
 		required this.startButton,
+		this.notice,
 	});
 
 	/// 遊戲名稱（與首頁卡片相同）。
@@ -35,6 +36,9 @@ class SetupScaffold extends StatelessWidget {
 
 	/// 通常是 [SetupStartButton]。
 	final Widget startButton;
+
+	/// 標題下方的提示（例如「這個遊戲需要開啟語音」）；null 不顯示。
+	final Widget? notice;
 
 	@override
 	Widget build(BuildContext context) {
@@ -71,6 +75,7 @@ class SetupScaffold extends StatelessWidget {
 		final List<Widget> body = <Widget>[
 			_SetupHeader(title: title, iconAsset: iconAsset, iconSize: compact && !portrait ? 52 : 72),
 			SizedBox(height: compact && !portrait ? 12 : 20),
+			if (notice != null) ...<Widget>[notice!, const SizedBox(height: gap)],
 			rangeArea,
 			const SizedBox(height: gap),
 			if (portrait) ...<Widget>[
@@ -273,6 +278,35 @@ class SetupOptionsCard extends StatelessWidget {
 				mainAxisSize: MainAxisSize.min,
 				crossAxisAlignment: CrossAxisAlignment.start,
 				children: children,
+			),
+		);
+	}
+}
+
+/// 設定頁的提示卡片：淡蜂蜜色底 + 圖示 + 文字。
+class SetupNotice extends StatelessWidget {
+	const SetupNotice({super.key, required this.icon, required this.text});
+
+	final IconData icon;
+	final String text;
+
+	@override
+	Widget build(BuildContext context) {
+		return Container(
+			padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+			decoration: BoxDecoration(
+				color: AppColors.honey.withValues(alpha: 0.18),
+				borderRadius: BorderRadius.circular(16),
+				border: Border.all(color: AppColors.honey.withValues(alpha: 0.6)),
+			),
+			child: Row(
+				children: <Widget>[
+					Icon(icon, color: AppColors.honeyDeep, size: 28),
+					const SizedBox(width: 12),
+					Expanded(
+						child: Text(text, style: const TextStyle(fontSize: 16, color: AppColors.ink, height: 1.4)),
+					),
+				],
 			),
 		);
 	}

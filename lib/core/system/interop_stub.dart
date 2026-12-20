@@ -9,6 +9,8 @@ Future<void> requestFullscreenLandscapeImpl() async {}
 
 void installAutoFullscreenImpl() {}
 
+void installPlaybackAudioSessionImpl() {}
+
 void setAutoFullscreenPausedImpl(bool paused) {}
 
 void setPortraitAllowedImpl(bool allowed) {}

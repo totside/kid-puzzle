@@ -16,6 +16,7 @@ import "../../../core/sprites/sprite_manifest.dart";
 import "../../../core/sprites/sprite_registry.dart";
 import "../../../core/sprites/sprite_selection.dart";
 import "../../../core/storage/settings_repository.dart";
+import "../../../core/system/media_volume.dart";
 import "../../../shared/widgets/click_sound.dart";
 import "../../../shared/widgets/loading_spinner_overlay.dart";
 import "../../shared/board_close_button.dart";
@@ -114,6 +115,10 @@ class _ChoiceGamePageState extends State<ChoiceGamePage> {
 	/// 答對時的彩帶拉炮：每答對一次 +1（當 key 重播動畫）
 	int _confetti = 0;
 
+	/// Android 媒體音量是 0：顯示「請把音量調大」（每秒查一次，調大就消失）
+	bool _muted = false;
+	Timer? _volumeTimer;
+
 	bool get _listen => widget.kind == ChoiceGameKind.listen;
 
 	@override
@@ -129,10 +134,20 @@ class _ChoiceGamePageState extends State<ChoiceGamePage> {
 			_screenLockEnabled = args.screenLockEnabled;
 		}
 		WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
+		if (MediaVolume.supported) {
+			unawaited(_checkVolume());
+			_volumeTimer = Timer.periodic(const Duration(seconds: 1), (_) => _checkVolume());
+		}
+	}
+
+	Future<void> _checkVolume() async {
+		final bool muted = await MediaVolume.isMuted();
+		if (mounted && muted != _muted) setState(() => _muted = muted);
 	}
 
 	@override
 	void dispose() {
+		_volumeTimer?.cancel();
 		unawaited(_round?.tracker.exit());
 		disableScreenLockGuard();
 		super.dispose();
@@ -430,6 +445,13 @@ class _ChoiceGamePageState extends State<ChoiceGamePage> {
 								child: _confetti > 0 ? ConfettiBurst(key: ValueKey<int>(_confetti)) : const SizedBox.shrink(),
 							),
 							if (_loadingNext) const LoadingSpinnerOverlay(),
+							if (_muted)
+								Positioned(
+									key: const ValueKey<String>("choice-muted"),
+									top: 16 + safe.top,
+									left: 16 + safe.left,
+									child: const IgnorePointer(child: _MutedBadge()),
+								),
 							Positioned(
 								top: 12,
 								right: 12,
@@ -596,6 +618,36 @@ class _QuestionCard extends StatelessWidget {
 				);
 			},
 		);
+	}
+}
+
+/// 媒體音量為 0 時的提示（給旁邊的家長看）。
+class _MutedBadge extends StatelessWidget {
+	const _MutedBadge();
+
+	@override
+	Widget build(BuildContext context) {
+		return Container(
+			padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+			decoration: BoxDecoration(
+				color: AppColors.honeyDeep,
+				borderRadius: BorderRadius.circular(24),
+				boxShadow: <BoxShadow>[
+					BoxShadow(color: AppColors.ink.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3)),
+				],
+			),
+			child: const Row(
+				mainAxisSize: MainAxisSize.min,
+				children: <Widget>[
+					Icon(Icons.volume_off_rounded, color: Colors.white, size: 26),
+					SizedBox(width: 8),
+					Text(
+						ChoiceStrings.volumeMuted,
+						style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+					),
+				],
+			),
+		).animate().fadeIn(duration: 250.ms).shake(hz: 3, offset: const Offset(3, 0), duration: 600.ms);
 	}
 }
 

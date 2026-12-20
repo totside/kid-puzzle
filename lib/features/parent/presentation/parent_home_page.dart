@@ -150,6 +150,19 @@ class _ParentHomePageState extends State<ParentHomePage> {
 							ParentSection(
 								children: <Widget>[
 									ListTile(
+										leading: const ParentIcon(Icons.menu_book_rounded, tint: ParentTint.lavender),
+										title: const Text(ParentStrings.guide),
+										subtitle: const Text(ParentStrings.guideSubtitle),
+										trailing: const Icon(Icons.open_in_new),
+										onTap: ClickSound.wrap(
+											context,
+											() {
+												AnalyticsService.instance.logGuideOpened();
+												openExternalUrl(ParentStrings.guideUrl);
+											},
+										),
+									),
+									ListTile(
 										leading: const ParentIcon(Icons.coffee, tint: ParentTint.honey),
 										title: const Text(ParentStrings.tipJar),
 										subtitle: const Text(ParentStrings.tipJarSubtitle),
