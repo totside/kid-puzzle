@@ -68,10 +68,7 @@ class _WebSoundBackend implements SoundBackend {
 	void play(String assetPath, {String? channel, double volume = 1.0}) {
 		final web.AudioBuffer? buf = _buffers[assetPath];
 		if (buf == null) return;
-		// iOS Safari：AudioContext 在 user gesture 前是 suspended，每次播都試 resume。
-		if (_context.state == "suspended") {
-			_context.resume();
-		}
+		_resumeIfNeeded();
 		// 若有指定 channel：先把該 channel 上一個還在播的 source 停掉。
 		if (channel != null) {
 			final web.AudioBufferSourceNode? previous = _channelLastSource[channel];
@@ -112,6 +109,20 @@ class _WebSoundBackend implements SoundBackend {
 		}
 	}
 
+	/// AudioContext 不在執行中就試著 resume，每次播放前呼叫。
+	///
+	/// 除了 user gesture 前的 `suspended`，Safari 還有 `interrupted`（睡眠喚醒、其他分頁或
+	/// App 搶走音訊、iOS 來電之後）。以前只處理 `suspended`，`interrupted` 時聲音不會出來，
+	/// `onended` 也永遠不會觸發，呼叫端只能等逾時（GA 的 voice_watchdog 多半來自 Safari）。
+	/// `closed` 無法恢復，不處理。
+	void _resumeIfNeeded() {
+		final String state = _context.state;
+		if (state == "running" || state == "closed") return;
+		try {
+			_context.resume().toDart.catchError((Object _) => null);
+		} catch (_) {}
+	}
+
 	@override
 	void stopChannel(String channel) {
 		final web.AudioBufferSourceNode? previous = _channelLastSource.remove(channel);
@@ -149,9 +160,7 @@ class _WebSoundBackend implements SoundBackend {
 	Future<void> playAndWait(String key) {
 		final web.AudioBuffer? buf = _buffers[key];
 		if (buf == null) return Future<void>.value();
-		if (_context.state == "suspended") {
-			_context.resume();
-		}
+		_resumeIfNeeded();
 		final Completer<void> done = Completer<void>();
 		try {
 			final web.AudioBufferSourceNode source = _context.createBufferSource();

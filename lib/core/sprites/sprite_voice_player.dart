@@ -114,11 +114,12 @@ class SpriteVoicePlayer {
 	Future<void> _playWeb(SpriteCategory category, SpriteItem item, Uint8List data) async {
 		final bool ok = await _ensureWebDecoded(category.id, item.id, data);
 		if (!ok) return;
-		// 保險：onended 理論上可靠，仍加上限避免呼叫端永久等待。
+		final String key = _webKey(category.id, item.id);
+		// 保險：AudioContext 沒在執行時 onended 不會觸發，以語音長度 + 餘裕為上限。
 		try {
 			await _webBackend
-					.playAndWait(_webKey(category.id, item.id))
-					.timeout(_maxClipDuration);
+					.playAndWait(key)
+					.timeout(_waitLimitFor(_webBackend.durationOf(key)));
 		} on TimeoutException {
 			unawaited(AnalyticsService.instance.logTechFallback("voice_watchdog"));
 		} catch (_) {}
@@ -187,24 +188,50 @@ class SpriteVoicePlayer {
 			(_) => unawaited(finish()),
 			onError: (Object _) => unawaited(finish()),
 		);
-		// 保險：完成事件遺失（瀏覽器沒送 ended 等）時也不會讓呼叫端永久等待。
-		// 名稱語音都在數秒內，給足餘裕。
-		watchdog = Timer(_maxClipDuration, () {
+		// 保險：完成事件遺失時也不會讓呼叫端永久等待。部分機型（實測 Galaxy Tab S6 Lite）
+		// 幾乎每段都收不到 onPlayerComplete，所以開始播放後改用語音長度 + 餘裕當上限，
+		// 免得每次都乾等 6 秒（選擇題點選項後會鎖住、過關畫面也會晚出現）。
+		void onWatchdog() {
 			if (!done.isCompleted) {
 				unawaited(AnalyticsService.instance.logTechFallback("voice_watchdog"));
 			}
 			unawaited(finish());
-		});
+		}
+		watchdog = Timer(_maxClipDuration, onWatchdog);
 		try {
+			// play 會等到音源準備好才回來，之後查得到長度。
 			await player.play(BytesSource(data));
 		} catch (_) {
 			await finish();
+			return done.future;
+		}
+		if (!done.isCompleted) {
+			Duration? length;
+			try {
+				length = await player.getDuration().timeout(_durationQueryLimit);
+			} catch (_) {}
+			if (length != null && length > Duration.zero && !done.isCompleted) {
+				watchdog.cancel();
+				watchdog = Timer(_waitLimitFor(length), onWatchdog);
+			}
 		}
 		return done.future;
 	}
 
-	/// 單段名稱語音最長等待時間；超過視為完成（見 [play] 的 watchdog）。
+	/// 不知道語音長度時的最長等待時間；超過視為完成（見 [play] 的 watchdog）。
 	static const Duration _maxClipDuration = Duration(seconds: 6);
+
+	/// 已知長度時，播完事件最多可以晚到多久。
+	static const Duration _completionMargin = Duration(milliseconds: 500);
+
+	/// Android 查語音長度的上限（查不到就維持 [_maxClipDuration]）。
+	static const Duration _durationQueryLimit = Duration(milliseconds: 500);
+
+	/// 等播完的上限：知道長度就用長度 + [_completionMargin]，否則 [_maxClipDuration]。
+	static Duration _waitLimitFor(Duration? length) =>
+			length == null || length <= Duration.zero
+					? _maxClipDuration
+					: length + _completionMargin;
 
 	Future<void> dispose() async {
 		for (final AudioPlayer p in _active.toList()) {
