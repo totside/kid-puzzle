@@ -238,11 +238,17 @@ class ParentStrings {
 			"有新版本 $latest（目前 $current）";
 	static const String updateDownload = "下載新版";
 	static const String updateHint =
-			"下載進度會顯示在通知列，完成後點通知列的「下載完成」安裝即可，設定與自訂圖庫會保留。";
-	static const String updateDownloadStarted = "開始下載新版，完成後請點通知列的「下載完成」安裝";
-	static const String updateDownloadRunning = "正在下載中，完成後請點通知列的「下載完成」安裝";
+			"下載完成後會開啟安裝畫面，設定與自訂圖庫會保留。第一次更新時，系統可能會請你允許「童行動動腦」安裝應用程式。";
+	static const String updateDownloadStarted = "開始下載新版，完成後會開啟安裝畫面";
+	static const String updateDownloadRunning = "正在下載中，請稍候";
 	static const String updateDownloadBrowser = "已用瀏覽器開啟下載，下載後點開檔案安裝";
 	static const String updateDownloadFailed = "無法開始下載，請稍後再試";
+	static const String updateDownloading = "下載中…";
+	static String updateDownloadingPercent(int percent) => "下載中 $percent%";
+	static const String updateDownloadError = "下載失敗，請再試一次";
+	static const String updateInstall = "安裝新版";
+	static const String updateInstallMissing = "找不到下載的檔案，請重新下載";
+	static const String updateInstallFailed = "無法開啟安裝畫面，請稍後再試";
 
 	// 設定備份 ----
 	static const String backup = "設定備份";
@@ -478,6 +484,9 @@ String _buildPreheatCharSet() {
 		// 更新提示只在 Android 顯示（不需要 web 預熱），列出來保持「UI 字串都在清單裡」
 		ParentStrings.updateDownload,
 		ParentStrings.updateHint,
+		ParentStrings.updateDownloading,
+		ParentStrings.updateDownloadError,
+		ParentStrings.updateInstall,
 		// GalleryStrings
 		GalleryStrings.title,
 		GalleryStrings.addGallery,

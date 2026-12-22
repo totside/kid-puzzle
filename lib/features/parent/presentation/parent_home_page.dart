@@ -225,10 +225,90 @@ class _ParentHomePageState extends State<ParentHomePage> {
 
 /// 更新提示卡（Android 限定）：沒有新版時不佔空間。
 ///
-/// 「下載新版」用外部瀏覽器開 GitHub 上最新 Release 的 APK，
-/// 不在 App 內下載安裝（也就不需要 REQUEST_INSTALL_PACKAGES 權限）。
-class _UpdateCard extends StatelessWidget {
+/// 「下載新版」交給系統 DownloadManager 下載（見 UpdateDownloader.kt），卡片顯示進度；
+/// 下載完成後按鈕變成「安裝新版」。在這頁按下載、下載完時還停在這頁的話，直接開啟安裝畫面。
+class _UpdateCard extends StatefulWidget {
 	const _UpdateCard();
+
+	@override
+	State<_UpdateCard> createState() => _UpdateCardState();
+}
+
+class _UpdateCardState extends State<_UpdateCard> {
+	/// 在這頁按了「下載新版」、還沒自動開過安裝畫面
+	bool _autoInstall = false;
+	UpdateDownloadState _lastState = UpdateDownloadState.none;
+	late final AppLifecycleListener _lifecycle;
+
+	@override
+	void initState() {
+		super.initState();
+		_lastState = UpdateChecker.instance.downloadState;
+		UpdateChecker.instance.addListener(_onCheckerChanged);
+		// 從通知列 / 安裝畫面回來時重新查一次（下載可能已經完成，或檔案被刪了）
+		_lifecycle = AppLifecycleListener(
+			onResume: () => unawaited(UpdateChecker.instance.refreshDownloadStatus()),
+		);
+		unawaited(UpdateChecker.instance.refreshDownloadStatus());
+	}
+
+	@override
+	void dispose() {
+		UpdateChecker.instance.removeListener(_onCheckerChanged);
+		_lifecycle.dispose();
+		super.dispose();
+	}
+
+	void _onCheckerChanged() {
+		final UpdateDownloadState state = UpdateChecker.instance.downloadState;
+		final bool finished = _lastState == UpdateDownloadState.running &&
+				state == UpdateDownloadState.done;
+		_lastState = state;
+		if (state != UpdateDownloadState.running && state != UpdateDownloadState.done) {
+			_autoInstall = false;
+		}
+		if (!finished || !_autoInstall || !mounted) return;
+		_autoInstall = false;
+		// 家長已經離開這頁（例如進了子頁面）或 App 在背景時不自動開，等家長自己按「安裝新版」
+		final bool onTop = ModalRoute.of(context)?.isCurrent ?? false;
+		final bool foreground =
+				WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+		if (onTop && foreground) unawaited(_install());
+	}
+
+	Future<void> _download(String latest, String current) async {
+		unawaited(AnalyticsService.instance.logUpdateDownloadTap(
+			latestVersion: latest,
+			currentVersion: current,
+		));
+		final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+		final UpdateDownloadResult result = await UpdateChecker.instance.startDownload();
+		if (result == UpdateDownloadResult.started ||
+				result == UpdateDownloadResult.alreadyRunning) {
+			_autoInstall = true;
+		}
+		messenger.showSnackBar(SnackBar(
+			content: Text(switch (result) {
+				UpdateDownloadResult.started => ParentStrings.updateDownloadStarted,
+				UpdateDownloadResult.alreadyRunning => ParentStrings.updateDownloadRunning,
+				UpdateDownloadResult.browser => ParentStrings.updateDownloadBrowser,
+				UpdateDownloadResult.failed => ParentStrings.updateDownloadFailed,
+			}),
+			duration: const Duration(seconds: 5),
+		));
+	}
+
+	Future<void> _install() async {
+		final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+		final UpdateInstallResult result = await UpdateChecker.instance.install();
+		if (result == UpdateInstallResult.opened) return;
+		messenger.showSnackBar(SnackBar(
+			content: Text(result == UpdateInstallResult.missing
+					? ParentStrings.updateInstallMissing
+					: ParentStrings.updateInstallFailed),
+			duration: const Duration(seconds: 5),
+		));
+	}
 
 	@override
 	Widget build(BuildContext context) {
@@ -236,6 +316,8 @@ class _UpdateCard extends StatelessWidget {
 		final String? latest = checker.latestVersion;
 		final String? current = checker.currentVersion;
 		if (latest == null || current == null) return const SizedBox.shrink();
+		final UpdateDownloadState state = checker.downloadState;
+		final double? progress = checker.downloadProgress;
 		return Card(
 			margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
 			color: ParentTint.honey.background,
@@ -265,31 +347,44 @@ class _UpdateCard extends StatelessWidget {
 						),
 						const SizedBox(height: 8),
 						const Text(ParentStrings.updateHint),
+						if (state == UpdateDownloadState.failed) ...<Widget>[
+							const SizedBox(height: 8),
+							Text(
+								ParentStrings.updateDownloadError,
+								style: TextStyle(color: Theme.of(context).colorScheme.error),
+							),
+						],
+						if (state == UpdateDownloadState.running) ...<Widget>[
+							const SizedBox(height: 12),
+							LinearProgressIndicator(
+								value: progress,
+								color: AppColors.honeyDeep,
+								backgroundColor: AppColors.honey.withValues(alpha: 0.25),
+								borderRadius: BorderRadius.circular(4),
+							),
+						],
 						const SizedBox(height: 12),
 						Align(
 							alignment: Alignment.centerRight,
-							child: FilledButton.icon(
-								icon: const Icon(Icons.download),
-								label: const Text(ParentStrings.updateDownload),
-								onPressed: ClickSound.wrap(context, () async {
-									unawaited(AnalyticsService.instance.logUpdateDownloadTap(
-										latestVersion: latest,
-										currentVersion: current,
-									));
-									final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-									final UpdateDownloadResult result =
-											await UpdateChecker.instance.startDownload();
-									messenger.showSnackBar(SnackBar(
-										content: Text(switch (result) {
-											UpdateDownloadResult.started => ParentStrings.updateDownloadStarted,
-											UpdateDownloadResult.alreadyRunning => ParentStrings.updateDownloadRunning,
-											UpdateDownloadResult.browser => ParentStrings.updateDownloadBrowser,
-											UpdateDownloadResult.failed => ParentStrings.updateDownloadFailed,
-										}),
-										duration: const Duration(seconds: 5),
-									));
-								}),
-							),
+							child: switch (state) {
+								UpdateDownloadState.running => FilledButton.icon(
+									icon: const Icon(Icons.downloading),
+									label: Text(progress == null
+											? ParentStrings.updateDownloading
+											: ParentStrings.updateDownloadingPercent((progress * 100).floor())),
+									onPressed: null,
+								),
+								UpdateDownloadState.done => FilledButton.icon(
+									icon: const Icon(Icons.install_mobile),
+									label: const Text(ParentStrings.updateInstall),
+									onPressed: ClickSound.wrap(context, _install),
+								),
+								_ => FilledButton.icon(
+									icon: const Icon(Icons.download),
+									label: const Text(ParentStrings.updateDownload),
+									onPressed: ClickSound.wrap(context, () => _download(latest, current)),
+								),
+							},
 						),
 					],
 				),

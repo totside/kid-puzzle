@@ -24,6 +24,33 @@ enum UpdateDownloadResult {
 	failed,
 }
 
+/// 最近一次下載新版 APK 的狀態（原生端 `updateDownloadStatus`）。
+enum UpdateDownloadState {
+	/// 沒有下載，或下載的不是目前的最新版
+	none,
+
+	/// 下載中（含等待網路、暫停）
+	running,
+
+	/// 下載完成，可以安裝
+	done,
+
+	/// 下載失敗
+	failed,
+}
+
+/// [UpdateChecker.install] 的結果。
+enum UpdateInstallResult {
+	/// 已開啟安裝畫面
+	opened,
+
+	/// 找不到下載好的檔案
+	missing,
+
+	/// 開不了安裝畫面
+	failed,
+}
+
 /// Android 版的更新檢查。
 ///
 /// Android 版是從 GitHub Release 下載 APK 安裝的，不像網頁版會自動更新，所以在
@@ -64,6 +91,18 @@ class UpdateChecker extends ChangeNotifier {
 
 	bool get hasUpdate => _latestVersion != null;
 
+	/// 最近一次下載的狀態；只看下載的是不是目前的最新版（下載舊的最新版之後又出了新版時視為 none）。
+	UpdateDownloadState get downloadState => _downloadState;
+	UpdateDownloadState _downloadState = UpdateDownloadState.none;
+
+	/// 下載進度 0～1；不知道總大小時為 null。
+	double? get downloadProgress => _downloadProgress;
+	double? _downloadProgress;
+
+	/// 下載中每秒查一次進度。
+	Timer? _pollTimer;
+	static const Duration _pollInterval = Duration(seconds: 1);
+
 	/// 這個平台要不要做更新檢查：只有 Android App。
 	static bool get isSupported =>
 			!kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -79,6 +118,8 @@ class UpdateChecker extends ChangeNotifier {
 		} catch (e) {
 			debugPrint("UpdateChecker.check failed: $e");
 		}
+		// 已經裝好新版時，原生端查狀態會順便刪掉下載的 APK（約 100 MB）
+		await refreshDownloadStatus();
 	}
 
 	Future<void> _check(SettingsRepository settings) async {
@@ -148,8 +189,10 @@ class UpdateChecker extends ChangeNotifier {
 			);
 			switch (r) {
 				case "started":
+					await refreshDownloadStatus();
 					return UpdateDownloadResult.started;
 				case "already_running":
+					await refreshDownloadStatus();
 					return UpdateDownloadResult.alreadyRunning;
 				case "browser":
 					return UpdateDownloadResult.browser;
@@ -161,6 +204,60 @@ class UpdateChecker extends ChangeNotifier {
 		}
 		openExternalUrl(downloadUrl);
 		return UpdateDownloadResult.browser;
+	}
+
+	/// 向原生端查最近一次下載的狀態；下載中會每秒再查一次，直到結束。
+	Future<void> refreshDownloadStatus() async {
+		if (!isSupported) return;
+		UpdateDownloadState state = UpdateDownloadState.none;
+		double? progress;
+		try {
+			final Map<Object?, Object?>? r =
+					await _channel.invokeMapMethod<Object?, Object?>("updateDownloadStatus");
+			final String? version = r?["version"] as String?;
+			final String? normalized = version == null ? null : normalizeVersion(version);
+			// 下載的不是目前的最新版（之後又出了新版）就當作沒下載
+			if (r != null && _latestVersion != null && normalized == _latestVersion) {
+				state = switch (r["state"]) {
+					"running" => UpdateDownloadState.running,
+					"done" => UpdateDownloadState.done,
+					"failed" => UpdateDownloadState.failed,
+					_ => UpdateDownloadState.none,
+				};
+				final num? p = r["progress"] as num?;
+				progress = p == null || p < 0 ? null : p.toDouble();
+			}
+		} catch (e) {
+			debugPrint("UpdateChecker.refreshDownloadStatus failed: $e");
+		}
+		if (state == UpdateDownloadState.running) {
+			_pollTimer ??= Timer.periodic(_pollInterval, (_) => refreshDownloadStatus());
+		} else {
+			_pollTimer?.cancel();
+			_pollTimer = null;
+		}
+		if (state != _downloadState || progress != _downloadProgress) {
+			_downloadState = state;
+			_downloadProgress = progress;
+			notifyListeners();
+		}
+	}
+
+	/// 開啟已下載好的新版 APK 的安裝畫面（見 UpdateDownloader.kt 的 install）。
+	Future<UpdateInstallResult> install() async {
+		try {
+			final String? r = await _channel.invokeMethod<String>("installUpdate");
+			switch (r) {
+				case "opened":
+					return UpdateInstallResult.opened;
+				case "missing":
+					await refreshDownloadStatus();
+					return UpdateInstallResult.missing;
+			}
+		} catch (e) {
+			debugPrint("UpdateChecker.install failed: $e");
+		}
+		return UpdateInstallResult.failed;
 	}
 
 	void _setLatest(String? value) {

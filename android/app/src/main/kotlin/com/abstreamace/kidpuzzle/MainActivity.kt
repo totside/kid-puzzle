@@ -24,6 +24,8 @@ import io.flutter.plugin.common.MethodChannel
  * - `setExitScreen`：目前的路由名稱（參數為字串），給閃退回報記錄當時的畫面（見 [ExitReporter]）。
  * - `downloadUpdate`：以系統 DownloadManager 下載新版 APK（參數 `url`、`version`），
  *   回傳 started / already_running / browser / failed（見 [UpdateDownloader]）。
+ * - `updateDownloadStatus`：最近一次下載的狀態（`state` none / running / done / failed、`version`、`progress`）。
+ * - `installUpdate`：開啟已下載好的 APK 的安裝畫面，回傳 opened / missing / failed。
  * - `getDisplayRotation`：螢幕相對自然方向的旋轉角度（0 / 90 / 180 / 270，裝置逆時針轉 90° 為 90）。
  *   方向改變時原生端也會主動呼叫 Dart 的 `displayRotation`（參數同上），讓遊戲頁知道手機往哪邊轉。
  * - `getMediaVolume`：媒體音量（STREAM_MUSIC，音效與語音都走這條），0 表示靜音；取不到回 -1。
@@ -79,6 +81,10 @@ class MainActivity : FlutterActivity() {
 						result.success(UpdateDownloader.start(this, url, version))
 					}
 				}
+
+				"updateDownloadStatus" -> result.success(UpdateDownloader.status(this))
+
+				"installUpdate" -> result.success(UpdateDownloader.install(this))
 
 				"getDisplayRotation" -> result.success(displayRotationDegrees())
 
